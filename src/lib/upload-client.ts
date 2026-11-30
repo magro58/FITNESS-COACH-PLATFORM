@@ -5,7 +5,7 @@ import { extensionForMime } from "@/lib/mime";
 
 // True only in a build produced for Vercel (see next.config.ts) — on
 // Netlify or local dev, uploads keep going through our own server as
-// multipart/form-data (see /api/media, /api/profile/photo), unaffected.
+// multipart/form-data (see /api/profile/photo), unaffected.
 export const DIRECT_UPLOAD = process.env.NEXT_PUBLIC_DIRECT_UPLOAD === "1";
 
 export interface DirectUploadResult {

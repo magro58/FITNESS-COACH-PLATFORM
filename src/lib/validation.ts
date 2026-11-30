@@ -72,11 +72,6 @@ export const planExerciseSchema = z.object({
 
   sets: z.number().int().min(0).optional().nullable(),
   reps: z.string().trim().optional().nullable(),
-  repRangeMin: z.number().int().optional().nullable(),
-  repRangeMax: z.number().int().optional().nullable(),
-  loadKg: z.number().optional().nullable(),
-  percent1RM: z.number().optional().nullable(),
-  rpe: z.number().optional().nullable(),
   rir: z.number().optional().nullable(),
   restSeconds: z.number().int().optional().nullable(),
 
@@ -84,8 +79,7 @@ export const planExerciseSchema = z.object({
   tempoPauseBottom: z.number().int().optional().nullable(),
   tempoConcentric: z.number().int().optional().nullable(),
   tempoPauseTop: z.number().int().optional().nullable(),
-  executionTimeSeconds: z.number().int().optional().nullable(),
-  timeUnderTensionSeconds: z.number().int().optional().nullable(),
+  tutSeconds: z.number().int().optional().nullable(),
 
   isDropset: z.boolean().optional(),
   isRestPause: z.boolean().optional(),
@@ -105,8 +99,6 @@ export const planExerciseSchema = z.object({
   coachNotes: z.string().trim().optional().nullable(),
 
   videoUrl: safeUrlSchema,
-  imageUrl: safeUrlSchema,
-  externalLink: safeUrlSchema,
 });
 
 export const planDaySchema = z.object({
@@ -147,9 +139,16 @@ export const fatigueSchema = z.object({
   recovery: z.number().int().min(1).max(10).optional().nullable(),
   sleepQuality: z.number().int().min(1).max(10).optional().nullable(),
   stress: z.number().int().min(1).max(10).optional().nullable(),
-  doms: z.number().int().min(1).max(10).optional().nullable(),
   difficulty: z.number().int().min(1).max(10).optional().nullable(),
   motivation: z.number().int().min(1).max(10).optional().nullable(),
+  notes: z.string().trim().optional().nullable(),
+});
+
+export const weeklyCheckInSchema = z.object({
+  energy: z.number().int().min(1).max(10).optional().nullable(),
+  sleepQuality: z.number().int().min(1).max(10).optional().nullable(),
+  pain: z.number().int().min(1).max(10).optional().nullable(),
+  recovery: z.number().int().min(1).max(10).optional().nullable(),
   notes: z.string().trim().optional().nullable(),
 });
 

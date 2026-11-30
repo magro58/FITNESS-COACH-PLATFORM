@@ -31,19 +31,13 @@ export async function createPlanVersion(params: {
               orderIndex: ex.orderIndex ?? exIndex,
               sets: ex.sets ?? null,
               reps: ex.reps ?? null,
-              repRangeMin: ex.repRangeMin ?? null,
-              repRangeMax: ex.repRangeMax ?? null,
-              loadKg: ex.loadKg ?? null,
-              percent1RM: ex.percent1RM ?? null,
-              rpe: ex.rpe ?? null,
               rir: ex.rir ?? null,
               restSeconds: ex.restSeconds ?? null,
               tempoEccentric: ex.tempoEccentric ?? null,
               tempoPauseBottom: ex.tempoPauseBottom ?? null,
               tempoConcentric: ex.tempoConcentric ?? null,
               tempoPauseTop: ex.tempoPauseTop ?? null,
-              executionTimeSeconds: ex.executionTimeSeconds ?? null,
-              timeUnderTensionSeconds: ex.timeUnderTensionSeconds ?? null,
+              tutSeconds: ex.tutSeconds ?? null,
               isDropset: ex.isDropset ?? false,
               isRestPause: ex.isRestPause ?? false,
               isSuperset: ex.isSuperset ?? false,
@@ -60,8 +54,6 @@ export async function createPlanVersion(params: {
               technicalNotes: ex.technicalNotes ?? null,
               coachNotes: ex.coachNotes ?? null,
               videoUrl: ex.videoUrl ?? null,
-              imageUrl: ex.imageUrl ?? null,
-              externalLink: ex.externalLink ?? null,
             })),
           },
         })),
@@ -73,7 +65,7 @@ export async function createPlanVersion(params: {
 
 /** Produces a short human-readable diff summary between two versions' exercise sets. */
 export function computeChangeSummary(
-  oldDays: Array<{ name: string; exercises: Array<{ customName: string; sets: number | null; reps: string | null; loadKg: number | null }> }>,
+  oldDays: Array<{ name: string; exercises: Array<{ customName: string; sets: number | null; reps: string | null; rir: number | null }> }>,
   newDays: DayInput[]
 ): string {
   const oldNames = new Set(oldDays.flatMap((d) => d.exercises.map((e) => e.customName.toLowerCase())));
@@ -98,7 +90,7 @@ export function computeChangeSummary(
   for (const day of newDays) {
     for (const ex of day.exercises) {
       const prev = oldByName.get(ex.customName.toLowerCase());
-      if (prev && (prev.sets !== (ex.sets ?? null) || prev.reps !== (ex.reps ?? null) || prev.loadKg !== (ex.loadKg ?? null))) {
+      if (prev && (prev.sets !== (ex.sets ?? null) || prev.reps !== (ex.reps ?? null) || prev.rir !== (ex.rir ?? null))) {
         changedParams++;
       }
     }

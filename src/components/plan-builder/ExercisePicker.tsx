@@ -12,7 +12,6 @@ interface ExerciseOption {
   equipmentTier: string | null;
   role: string | null;
   videoUrl: string | null;
-  imageUrl: string | null;
 }
 
 /** Buckets results under their muscle group, in the catalog's canonical order. */
@@ -32,7 +31,7 @@ export function ExercisePicker({
   onSelect,
 }: {
   value: string;
-  onSelect: (option: { id?: string; name: string; muscleGroup?: string; videoUrl?: string; imageUrl?: string }) => void;
+  onSelect: (option: { id?: string; name: string; muscleGroup?: string; videoUrl?: string }) => void;
 }) {
   const [query, setQuery] = useState(value);
   const [muscleGroup, setMuscleGroup] = useState("");
@@ -124,7 +123,6 @@ export function ExercisePicker({
                         name: opt.name,
                         muscleGroup: opt.muscleGroup,
                         videoUrl: opt.videoUrl ?? undefined,
-                        imageUrl: opt.imageUrl ?? undefined,
                       });
                       setOpen(false);
                     }}

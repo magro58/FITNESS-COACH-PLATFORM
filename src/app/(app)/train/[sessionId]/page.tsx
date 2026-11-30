@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { CheckCircle2, Circle, Video, Link2, StickyNote, Flag } from "lucide-react";
+import { CheckCircle2, Circle, Video, StickyNote, Flag } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -31,12 +31,9 @@ interface ExerciseLog {
   planExercise: {
     sets: number | null;
     reps: string | null;
-    loadKg: number | null;
-    rpe: number | null;
     rir: number | null;
     restSeconds: number | null;
     videoUrl: string | null;
-    externalLink: string | null;
     technicalNotes: string | null;
   } | null;
   setLogs: SetLog[];
@@ -183,8 +180,7 @@ export default function TrainingModePage() {
                 {target && (
                   <p className="mt-1 text-xs text-muted-foreground">
                     Target: {target.sets ?? "-"}×{target.reps ?? "-"}
-                    {target.loadKg ? ` @ ${target.loadKg}kg` : ""}
-                    {target.rpe ? ` · RPE ${target.rpe}` : ""}
+                    {target.rir != null ? ` · RIR ${target.rir}` : ""}
                     {target.restSeconds ? ` · Recupero ${target.restSeconds}s` : ""}
                   </p>
                 )}
@@ -198,8 +194,8 @@ export default function TrainingModePage() {
                     <StickyNote size={12} className="mt-0.5 shrink-0" /> {target.technicalNotes}
                   </p>
                 )}
-                <div className="mt-1.5 flex gap-3">
-                  {target?.videoUrl && (
+                {target?.videoUrl && (
+                  <div className="mt-1.5">
                     <a
                       href={target.videoUrl}
                       target="_blank"
@@ -208,18 +204,8 @@ export default function TrainingModePage() {
                     >
                       <Video size={12} /> Video dimostrativo
                     </a>
-                  )}
-                  {target?.externalLink && (
-                    <a
-                      href={target.externalLink}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="flex items-center gap-1 text-xs text-primary hover:underline"
-                    >
-                      <Link2 size={12} /> Link
-                    </a>
-                  )}
-                </div>
+                  </div>
+                )}
               </div>
 
               <div className="space-y-1.5">

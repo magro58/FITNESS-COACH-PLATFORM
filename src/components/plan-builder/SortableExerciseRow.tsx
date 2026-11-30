@@ -75,8 +75,6 @@ export function SortableExerciseRow({
               <Repeat size={12} /> {exercise.sets} × {exercise.reps ?? "-"}
             </span>
           )}
-          {exercise.loadKg != null && <span>{exercise.loadKg} kg</span>}
-          {exercise.rpe != null && <span>RPE {exercise.rpe}</span>}
           {exercise.rir != null && <span>RIR {exercise.rir}</span>}
           {exercise.restSeconds != null && (
             <span className="flex items-center gap-1">

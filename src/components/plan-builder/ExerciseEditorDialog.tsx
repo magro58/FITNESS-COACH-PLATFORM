@@ -102,7 +102,6 @@ export function ExerciseEditorDialog({
                 exerciseId: opt.id ?? null,
                 muscleGroup: opt.muscleGroup ?? prev.muscleGroup,
                 videoUrl: opt.videoUrl ?? prev.videoUrl,
-                imageUrl: opt.imageUrl ?? prev.imageUrl,
               }))
             }
           />
@@ -120,22 +119,20 @@ export function ExerciseEditorDialog({
         </div>
 
         <section>
-          <p className="mb-2 text-sm font-semibold">Volume e carico</p>
+          <p className="mb-2 text-sm font-semibold">Volume</p>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <NumField label="Serie" value={ex.sets} onChange={(v) => set("sets", v)} />
             <div>
               <Label className="text-xs">Ripetizioni</Label>
               <Input value={ex.reps ?? ""} onChange={(e) => set("reps", e.target.value)} placeholder="8-10" />
             </div>
-            <NumField label="Rip. min" value={ex.repRangeMin} onChange={(v) => set("repRangeMin", v)} />
-            <NumField label="Rip. max" value={ex.repRangeMax} onChange={(v) => set("repRangeMax", v)} />
-            <NumField label="Carico" value={ex.loadKg} onChange={(v) => set("loadKg", v)} step="0.5" suffix="kg" />
-            <NumField label="% 1RM" value={ex.percent1RM} onChange={(v) => set("percent1RM", v)} suffix="%" />
-            <NumField label="RPE" value={ex.rpe} onChange={(v) => set("rpe", v)} step="0.5" />
             <NumField label="RIR" value={ex.rir} onChange={(v) => set("rir", v)} step="0.5" />
             <NumField label="Recupero" value={ex.restSeconds} onChange={(v) => set("restSeconds", v)} suffix="sec" />
             <NumField label="Priorità" value={ex.priority} onChange={(v) => set("priority", v)} />
           </div>
+          <p className="mt-2 text-xs text-muted-foreground">
+            Il carico non si imposta qui: lo registra l&apos;allievo durante l&apos;allenamento.
+          </p>
         </section>
 
         <section>
@@ -145,8 +142,7 @@ export function ExerciseEditorDialog({
             <NumField label="Pausa bassa" value={ex.tempoPauseBottom} onChange={(v) => set("tempoPauseBottom", v)} suffix="s" />
             <NumField label="Concentrica" value={ex.tempoConcentric} onChange={(v) => set("tempoConcentric", v)} suffix="s" />
             <NumField label="Pausa alta" value={ex.tempoPauseTop} onChange={(v) => set("tempoPauseTop", v)} suffix="s" />
-            <NumField label="Tempo esecuzione" value={ex.executionTimeSeconds} onChange={(v) => set("executionTimeSeconds", v)} suffix="s" />
-            <NumField label="Time under tension" value={ex.timeUnderTensionSeconds} onChange={(v) => set("timeUnderTensionSeconds", v)} suffix="s" />
+            <NumField label="TUT" value={ex.tutSeconds} onChange={(v) => set("tutSeconds", v)} suffix="s" />
           </div>
         </section>
 
@@ -204,19 +200,9 @@ export function ExerciseEditorDialog({
               <Label className="text-xs">Note del PT (private)</Label>
               <Textarea value={ex.coachNotes ?? ""} onChange={(e) => set("coachNotes", e.target.value)} />
             </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
-                <Label className="text-xs">Video (URL)</Label>
-                <Input value={ex.videoUrl ?? ""} onChange={(e) => set("videoUrl", e.target.value)} placeholder="https://youtube.com/..." />
-              </div>
-              <div>
-                <Label className="text-xs">Immagine (URL)</Label>
-                <Input value={ex.imageUrl ?? ""} onChange={(e) => set("imageUrl", e.target.value)} />
-              </div>
-            </div>
             <div>
-              <Label className="text-xs">Link esterno</Label>
-              <Input value={ex.externalLink ?? ""} onChange={(e) => set("externalLink", e.target.value)} />
+              <Label className="text-xs">Video (URL)</Label>
+              <Input value={ex.videoUrl ?? ""} onChange={(e) => set("videoUrl", e.target.value)} placeholder="https://youtube.com/..." />
             </div>
           </div>
         </section>

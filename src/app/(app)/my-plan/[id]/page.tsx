@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { PlayCircle, Video, Link2 } from "lucide-react";
+import { PlayCircle, Video } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
@@ -16,11 +16,9 @@ interface PlanExercise {
   muscleGroup: string | null;
   sets: number | null;
   reps: string | null;
-  loadKg: number | null;
-  rpe: number | null;
+  rir: number | null;
   restSeconds: number | null;
   videoUrl: string | null;
-  externalLink: string | null;
   technicalNotes: string | null;
 }
 
@@ -111,15 +109,14 @@ export default function MyPlanDetailPage() {
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">
                     {ex.sets ?? "-"}×{ex.reps ?? "-"}
-                    {ex.loadKg ? ` · ${ex.loadKg}kg` : ""}
-                    {ex.rpe ? ` · RPE ${ex.rpe}` : ""}
+                    {ex.rir != null ? ` · RIR ${ex.rir}` : ""}
                     {ex.restSeconds ? ` · Recupero ${ex.restSeconds}s` : ""}
                   </p>
                   {ex.technicalNotes && (
                     <p className="mt-1 text-xs text-muted-foreground">{ex.technicalNotes}</p>
                   )}
-                  <div className="mt-1.5 flex gap-3">
-                    {ex.videoUrl && (
+                  {ex.videoUrl && (
+                    <div className="mt-1.5">
                       <a
                         href={ex.videoUrl}
                         target="_blank"
@@ -128,18 +125,8 @@ export default function MyPlanDetailPage() {
                       >
                         <Video size={12} /> Video
                       </a>
-                    )}
-                    {ex.externalLink && (
-                      <a
-                        href={ex.externalLink}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="flex items-center gap-1 text-xs text-primary hover:underline"
-                      >
-                        <Link2 size={12} /> Link
-                      </a>
-                    )}
-                  </div>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>

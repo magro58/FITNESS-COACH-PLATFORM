@@ -6,7 +6,6 @@ import {
   LayoutDashboard,
   Users,
   ClipboardList,
-  Image as ImageIcon,
   User as UserIcon,
   TrendingUp,
   Dumbbell,
@@ -23,7 +22,6 @@ const trainerNav = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/students", label: "Allievi", icon: Users },
   { href: "/plans", label: "Schede", icon: ClipboardList },
-  { href: "/media", label: "Media", icon: ImageIcon },
   { href: "/profile", label: "Profilo", icon: UserIcon },
   { href: "/support", label: "Assistenza", icon: LifeBuoy },
 ];
@@ -33,7 +31,6 @@ const studentNav = [
   { href: "/my-plan", label: "Scheda", icon: ClipboardList },
   { href: "/train", label: "Allenati", icon: PlayCircle },
   { href: "/progress", label: "Progressi", icon: TrendingUp },
-  { href: "/media", label: "Media", icon: ImageIcon },
   { href: "/profile", label: "Profilo", icon: UserIcon },
   { href: "/support", label: "Assistenza", icon: LifeBuoy },
 ];

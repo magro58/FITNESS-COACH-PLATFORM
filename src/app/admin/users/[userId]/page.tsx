@@ -226,7 +226,7 @@ export default function AdminUserDetailPage() {
         <div className="space-y-4">
           <p className="text-sm text-muted-foreground">
             L&apos;account di <strong>{user.profile?.displayName ?? user.email}</strong> e tutti i dati collegati
-            (schede, allenamenti, media, ticket) verranno eliminati permanentemente. L&apos;operazione non è
+            (schede, allenamenti, ticket) verranno eliminati permanentemente. L&apos;operazione non è
             reversibile.
           </p>
           <div className="flex justify-end gap-2">

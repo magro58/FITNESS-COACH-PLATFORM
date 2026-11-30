@@ -5,7 +5,7 @@ import { getStore } from "@netlify/blobs";
 import { put, del, get } from "@vercel/blob";
 import { extensionForMime } from "@/lib/mime";
 
-export { extensionForMime, MAX_UPLOAD_BYTES, ALLOWED_IMAGE_MIME, ALLOWED_VIDEO_MIME } from "@/lib/mime";
+export { extensionForMime, MAX_UPLOAD_BYTES, ALLOWED_IMAGE_MIME } from "@/lib/mime";
 
 // Object storage abstraction with three backends, selected automatically:
 //  - Netlify Blobs when running on Netlify (persists across function
@@ -14,12 +14,11 @@ export { extensionForMime, MAX_UPLOAD_BYTES, ALLOWED_IMAGE_MIME, ALLOWED_VIDEO_M
 //  - Vercel Blob (private store) when running on Vercel, same reasoning.
 //    `access: "private"` means the blob requires the store's read-write
 //    token to fetch — like Netlify Blobs, nobody but our own server can read
-//    it, there is no public URL. Our route handlers (/api/media/[id]/file,
-//    /api/profile-photo/[userId]) remain the only thing clients ever call —
-//    they check ownership/relationship first, then read the blob server-side
-//    and stream the bytes back.
+//    it, there is no public URL. /api/profile-photo/[userId] remains the
+//    only thing clients ever call — it checks ownership/relationship first,
+//    then reads the blob server-side and streams the bytes back.
 //  - Local filesystem otherwise (plain dev, or a persistent-disk host).
-// Callers (see /api/media, /api/profile-photo, /api/profile/photo) only see
+// Callers (see /api/profile-photo, /api/profile/photo) only see
 // save/read/delete by key, so this is the single place that needs to change
 // to move to a different provider (S3, Supabase Storage, ...) later.
 

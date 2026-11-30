@@ -10,7 +10,6 @@ const FIELDS: Array<{ key: string; label: string }> = [
   { key: "recovery", label: "Recupero percepito" },
   { key: "sleepQuality", label: "Qualità del sonno" },
   { key: "stress", label: "Stress percepito" },
-  { key: "doms", label: "Dolori muscolari (DOMS)" },
   { key: "difficulty", label: "Difficoltà dell'allenamento" },
   { key: "motivation", label: "Motivazione" },
 ];

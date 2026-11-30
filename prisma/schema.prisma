@@ -54,12 +54,8 @@ model User {
   metricEntries            AthleteMetricEntry[]      @relation("MetricEntriesForStudent")
   measurements             BodyMeasurement[]         @relation("MeasurementsForStudent")
   fatigueEntries           FatigueRecoveryEntry[]    @relation("FatigueForStudent")
+  weeklyCheckIns           WeeklyCheckIn[]           @relation("WeeklyCheckInForStudent")
   personalRecords          PersonalRecord[]          @relation("PRsForStudent")
-
-  mediaUploaded Media[] @relation("MediaUploader")
-  mediaReceived Media[] @relation("MediaRecipient")
-  linksSent     Link[]  @relation("LinkSender")
-  linksReceived Link[]  @relation("LinkRecipient")
 
   notifications  Notification[]  @relation("NotificationRecipient")
   activityEvents ActivityEvent[] @relation("ActivityForStudent")
@@ -177,8 +173,6 @@ model WorkoutPlan {
 
   versions  PlanVersion[]
   sessions  WorkoutSession[]
-  media     Media[]          @relation("MediaForPlan")
-  links     Link[]           @relation("LinkForPlan")
   changelog PlanChangeLog[]
 
   @@index([trainerId])
@@ -226,24 +220,19 @@ model PlanExercise {
   muscleGroup String?
   orderIndex  Int
 
-  // Volume prescription
+  // Volume prescription — load is never prescribed here: the athlete sets
+  // it themselves during training (see SetLog.weightKg), not the trainer.
   sets        Int?
   reps        String? // free text, e.g. "8-10"
-  repRangeMin Int?
-  repRangeMax Int?
-  loadKg      Float?
-  percent1RM  Float?
-  rpe         Float?
   rir         Float?
   restSeconds Int?
 
   // Tempo
-  tempoEccentric          Int?
-  tempoPauseBottom        Int?
-  tempoConcentric         Int?
-  tempoPauseTop           Int?
-  executionTimeSeconds    Int?
-  timeUnderTensionSeconds Int?
+  tempoEccentric   Int?
+  tempoPauseBottom Int?
+  tempoConcentric  Int?
+  tempoPauseTop    Int?
+  tutSeconds       Int? // time under tension for the set
 
   // Techniques / flags
   isDropset     Boolean @default(false)
@@ -263,15 +252,11 @@ model PlanExercise {
   technicalNotes String?
   coachNotes     String?
 
-  videoUrl     String?
-  imageUrl     String?
-  externalLink String?
+  videoUrl String?
 
   createdAt DateTime @default(now())
 
   exerciseLogs ExerciseLog[]
-  media        Media[]       @relation("MediaForPlanExercise")
-  links        Link[]        @relation("LinkForPlanExercise")
 
   @@index([dayId])
   @@index([exerciseId])
@@ -315,7 +300,6 @@ model WorkoutSession {
   notes           String?
 
   exerciseLogs ExerciseLog[]
-  media        Media[]       @relation("MediaForSession")
 
   @@index([studentId])
   @@index([planId])
@@ -335,7 +319,6 @@ model ExerciseLog {
   completedAt    DateTime?
 
   setLogs SetLog[]
-  media   Media[]  @relation("MediaForExerciseLog")
 
   @@index([sessionId])
 }
@@ -431,8 +414,6 @@ model BodyMeasurement {
   notes      String?
   recordedAt DateTime @default(now())
 
-  photos Media[] @relation("MediaForMeasurement")
-
   @@index([studentId])
 }
 
@@ -445,7 +426,6 @@ model FatigueRecoveryEntry {
   recovery     Int?
   sleepQuality Int?
   stress       Int?
-  doms         Int?
   difficulty   Int?
   motivation   Int?
   notes        String?
@@ -454,72 +434,24 @@ model FatigueRecoveryEntry {
   @@index([studentId])
 }
 
-// ---------------------------------------------------------------------------
-// Media & links
-// ---------------------------------------------------------------------------
+// End-of-week summary (distinct from the per-session FatigueRecoveryEntry
+// above): one entry per student per week covering the general trend rather
+// than a single workout.
+model WeeklyCheckIn {
+  id           String   @id @default(uuid())
+  studentId    String
+  student      User     @relation("WeeklyCheckInForStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  weekOf       DateTime // Monday 00:00 (UTC) of the covered week
+  energy       Int?
+  sleepQuality Int?
+  pain         Int?
+  recovery     Int?
+  notes        String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
-enum MediaType {
-  IMAGE
-  VIDEO
-}
-
-enum MediaContext {
-  EXERCISE
-  SESSION
-  PHYSICAL_UPDATE
-  GENERAL
-  PLAN
-}
-
-model Media {
-  id          String       @id @default(uuid())
-  uploaderId  String
-  uploader    User         @relation("MediaUploader", fields: [uploaderId], references: [id], onDelete: Cascade)
-  recipientId String
-  recipient   User         @relation("MediaRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
-  type        MediaType
-  url         String
-  mimeType    String
-  sizeBytes   Int
-  context     MediaContext
-  note        String?
-
-  relatedExerciseLogId  String?
-  relatedExerciseLog    ExerciseLog?     @relation("MediaForExerciseLog", fields: [relatedExerciseLogId], references: [id], onDelete: SetNull)
-  relatedPlanExerciseId String?
-  relatedPlanExercise   PlanExercise?    @relation("MediaForPlanExercise", fields: [relatedPlanExerciseId], references: [id], onDelete: SetNull)
-  relatedSessionId      String?
-  relatedSession        WorkoutSession?  @relation("MediaForSession", fields: [relatedSessionId], references: [id], onDelete: SetNull)
-  relatedPlanId         String?
-  relatedPlan           WorkoutPlan?     @relation("MediaForPlan", fields: [relatedPlanId], references: [id], onDelete: SetNull)
-  relatedMeasurementId  String?
-  relatedMeasurement    BodyMeasurement? @relation("MediaForMeasurement", fields: [relatedMeasurementId], references: [id], onDelete: SetNull)
-
-  createdAt DateTime @default(now())
-
-  @@index([uploaderId])
-  @@index([recipientId])
-}
-
-model Link {
-  id          String  @id @default(uuid())
-  senderId    String
-  sender      User    @relation("LinkSender", fields: [senderId], references: [id], onDelete: Cascade)
-  recipientId String
-  recipient   User    @relation("LinkRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
-  url         String
-  title       String?
-  note        String?
-
-  relatedPlanExerciseId String?
-  relatedPlanExercise   PlanExercise? @relation("LinkForPlanExercise", fields: [relatedPlanExerciseId], references: [id], onDelete: SetNull)
-  relatedPlanId         String?
-  relatedPlan           WorkoutPlan?  @relation("LinkForPlan", fields: [relatedPlanId], references: [id], onDelete: SetNull)
-
-  createdAt DateTime @default(now())
-
-  @@index([senderId])
-  @@index([recipientId])
+  @@unique([studentId, weekOf])
+  @@index([studentId])
 }
 
 // ---------------------------------------------------------------------------
@@ -530,14 +462,13 @@ enum NotificationType {
   PLAN_ASSIGNED
   PLAN_UPDATED
   EXERCISE_UPDATED
-  MEDIA_RECEIVED
-  LINK_RECEIVED
   GENERAL_MESSAGE
   WORKOUT_COMPLETED
   LOAD_UPDATED
   NEW_PERSONAL_RECORD
   NEW_MEASUREMENT
   STUDENT_LINKED
+  WEEKLY_CHECKIN
   SUPPORT_TICKET_REPLY
   SUPPORT_TICKET_NEW
   SUPPORT_TICKET_STATUS

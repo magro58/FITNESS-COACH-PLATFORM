@@ -7,11 +7,6 @@ export interface BuilderExercise {
 
   sets?: number | null;
   reps?: string | null;
-  repRangeMin?: number | null;
-  repRangeMax?: number | null;
-  loadKg?: number | null;
-  percent1RM?: number | null;
-  rpe?: number | null;
   rir?: number | null;
   restSeconds?: number | null;
 
@@ -19,8 +14,7 @@ export interface BuilderExercise {
   tempoPauseBottom?: number | null;
   tempoConcentric?: number | null;
   tempoPauseTop?: number | null;
-  executionTimeSeconds?: number | null;
-  timeUnderTensionSeconds?: number | null;
+  tutSeconds?: number | null;
 
   isDropset?: boolean;
   isRestPause?: boolean;
@@ -40,8 +34,6 @@ export interface BuilderExercise {
   coachNotes?: string | null;
 
   videoUrl?: string | null;
-  imageUrl?: string | null;
-  externalLink?: string | null;
 }
 
 export interface BuilderDay {
