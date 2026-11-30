@@ -15,6 +15,18 @@ interface ExerciseOption {
   imageUrl: string | null;
 }
 
+/** Buckets results under their muscle group, in the catalog's canonical order. */
+function groupOptions(options: ExerciseOption[]): [string, ExerciseOption[]][] {
+  const order = MUSCLE_GROUPS.map((g) => g.value);
+  const byGroup = new Map<string, ExerciseOption[]>();
+  for (const opt of options) {
+    const list = byGroup.get(opt.muscleGroup) ?? [];
+    list.push(opt);
+    byGroup.set(opt.muscleGroup, list);
+  }
+  return [...byGroup.entries()].sort(([a], [b]) => order.indexOf(a) - order.indexOf(b));
+}
+
 export function ExercisePicker({
   value,
   onSelect,
@@ -92,39 +104,43 @@ export function ExercisePicker({
               ))}
             </Select>
           </div>
-          <div className="max-h-56 overflow-y-auto">
+          <div className="max-h-64 overflow-y-auto">
             {options.length === 0 && (
               <p className="px-3 py-3 text-xs text-muted-foreground">Nessun esercizio trovato.</p>
             )}
-            {options.map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => {
-                  setQuery(opt.name);
-                  onSelect({
-                    id: opt.id,
-                    name: opt.name,
-                    muscleGroup: opt.muscleGroup,
-                    videoUrl: opt.videoUrl ?? undefined,
-                    imageUrl: opt.imageUrl ?? undefined,
-                  });
-                  setOpen(false);
-                }}
-                className={cn(
-                  "flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-muted"
-                )}
-              >
-                <span className="truncate">{opt.name}</span>
-                <span className="flex shrink-0 items-center gap-1.5">
-                  {opt.role === "MAIN" && (
-                    <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">
-                      Main
-                    </span>
-                  )}
-                  <span className="text-xs text-muted-foreground">{muscleGroupLabel(opt.muscleGroup)}</span>
-                </span>
-              </button>
+            {groupOptions(options).map(([group, items]) => (
+              <div key={group}>
+                <p className="sticky top-0 bg-muted px-3 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  {muscleGroupLabel(group)}
+                </p>
+                {items.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => {
+                      setQuery(opt.name);
+                      onSelect({
+                        id: opt.id,
+                        name: opt.name,
+                        muscleGroup: opt.muscleGroup,
+                        videoUrl: opt.videoUrl ?? undefined,
+                        imageUrl: opt.imageUrl ?? undefined,
+                      });
+                      setOpen(false);
+                    }}
+                    className={cn(
+                      "flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-muted"
+                    )}
+                  >
+                    <span className="truncate">{opt.name}</span>
+                    {opt.role === "MAIN" && (
+                      <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">
+                        Main
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
             ))}
           </div>
         </div>
