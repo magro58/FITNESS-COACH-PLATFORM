@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import Link from "next/link";
 import { AthleteAnalytics } from "@/components/AthleteAnalytics";
+import { AthleteInsights } from "@/components/AthleteInsights";
 import type { AvatarConfig } from "@/lib/avatar";
 
 interface StudentDetail {
@@ -250,6 +251,8 @@ export default function StudentDetailPage() {
           ))}
         </CardContent>
       </Card>
+
+      <AthleteInsights studentId={student.id} />
 
       <AthleteAnalytics studentId={student.id} />
 
