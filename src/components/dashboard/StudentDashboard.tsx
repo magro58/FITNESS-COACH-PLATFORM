@@ -5,13 +5,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { formatDistanceToNow } from "date-fns";
 import { it } from "date-fns/locale";
-import { PlayCircle, Trophy, CalendarCheck, Flame } from "lucide-react";
+import { PlayCircle, Trophy, CalendarCheck, Flame, ClipboardCheck, CheckCircle2 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { useToast } from "@/components/ui/Toast";
+import { WeeklyCheckInDialog } from "@/components/WeeklyCheckInDialog";
 
 interface DashboardData {
   activePlan: {
@@ -25,9 +26,17 @@ interface DashboardData {
   unreadNotifications: number;
 }
 
+interface WeeklyCheckInState {
+  weekOf: string;
+  current: { id: string; energy: number | null; sleepQuality: number | null; pain: number | null; recovery: number | null; notes: string | null } | null;
+}
+
 export function StudentDashboard() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [startingDayId, setStartingDayId] = useState<string | null>(null);
+  const [weeklyCheckIn, setWeeklyCheckIn] = useState<WeeklyCheckInState | null>(null);
+  const [checkInOpen, setCheckInOpen] = useState(false);
+  const [submittingCheckIn, setSubmittingCheckIn] = useState(false);
   const router = useRouter();
   const toast = useToast();
 
@@ -35,7 +44,30 @@ export function StudentDashboard() {
     fetch("/api/dashboard/student")
       .then((r) => r.json())
       .then(setData);
+    fetch("/api/weekly-checkin")
+      .then((r) => r.json())
+      .then(setWeeklyCheckIn);
   }, []);
+
+  async function submitWeeklyCheckIn(values: Record<string, number | string>) {
+    setSubmittingCheckIn(true);
+    try {
+      const res = await fetch("/api/weekly-checkin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(values),
+      });
+      const result = await res.json();
+      if (!res.ok) throw new Error();
+      setWeeklyCheckIn((prev) => (prev ? { ...prev, current: result.checkIn } : prev));
+      setCheckInOpen(false);
+      toast.success("Resoconto settimanale inviato");
+    } catch {
+      toast.error("Errore durante l'invio del resoconto");
+    } finally {
+      setSubmittingCheckIn(false);
+    }
+  }
 
   async function startDay(dayId: string) {
     setStartingDayId(dayId);
@@ -140,6 +172,42 @@ export function StudentDashboard() {
           Visualizza la scheda completa →
         </Link>
       )}
+
+      {weeklyCheckIn && (
+        <Card>
+          <CardContent className="flex flex-wrap items-center justify-between gap-3 py-5">
+            {weeklyCheckIn.current ? (
+              <>
+                <p className="flex items-center gap-2 text-sm">
+                  <CheckCircle2 size={18} className="text-primary" />
+                  Resoconto settimanale già inviato per questa settimana.
+                </p>
+                <Button type="button" variant="outline" size="sm" onClick={() => setCheckInOpen(true)}>
+                  Modifica
+                </Button>
+              </>
+            ) : (
+              <>
+                <p className="flex items-center gap-2 text-sm">
+                  <ClipboardCheck size={18} className="text-muted-foreground" />
+                  Com&apos;è andata questa settimana? Compila il resoconto per il tuo Personal Trainer.
+                </p>
+                <Button type="button" size="sm" onClick={() => setCheckInOpen(true)}>
+                  Compila
+                </Button>
+              </>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      <WeeklyCheckInDialog
+        open={checkInOpen}
+        onClose={() => setCheckInOpen(false)}
+        onSubmit={submitWeeklyCheckIn}
+        submitting={submittingCheckIn}
+        initial={weeklyCheckIn?.current ?? undefined}
+      />
     </div>
   );
 }

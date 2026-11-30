@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { defaultAvatarConfig } from "@/lib/avatar";
+import { startOfWeekUTC } from "@/lib/week";
 import type { Prisma } from "@prisma/client";
 
 // Powers the public /demo experience (see /demo, /api/demo/enter). Two
@@ -287,6 +288,18 @@ export async function resetDemoData(): Promise<{ trainerId: string; studentId: s
       sleepQuality: 7,
       stress: 4,
       recordedAt: daysAgo(d),
+    })),
+  });
+
+  await prisma.weeklyCheckIn.createMany({
+    data: [3, 2, 1, 0].map((weeksAgo, i) => ({
+      studentId: student.id,
+      weekOf: new Date(startOfWeekUTC().getTime() - weeksAgo * 7 * 86400000),
+      energy: 7,
+      sleepQuality: 7,
+      pain: 3,
+      recovery: 7,
+      notes: i === 3 ? "Settimana impegnativa ma gestita bene." : null,
     })),
   });
 

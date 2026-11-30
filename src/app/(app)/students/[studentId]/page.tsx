@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { formatDistanceToNow, format } from "date-fns";
 import { it } from "date-fns/locale";
-import { ClipboardList, Trophy, Activity, Ruler, ClipboardCheck } from "lucide-react";
+import { ClipboardList, Trophy, Activity, Ruler, ClipboardCheck, CalendarRange } from "lucide-react";
 import { UserAvatar } from "@/components/UserAvatar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -70,6 +70,15 @@ interface StudentDetail {
     notes: string | null;
     recordedAt: string;
   }>;
+  weeklyCheckIns: Array<{
+    id: string;
+    weekOf: string;
+    energy: number | null;
+    sleepQuality: number | null;
+    pain: number | null;
+    recovery: number | null;
+    notes: string | null;
+  }>;
 }
 
 const FATIGUE_FIELDS: Array<{ key: "fatigue" | "energy" | "recovery" | "sleepQuality" | "stress" | "difficulty" | "motivation"; label: string }> = [
@@ -80,6 +89,13 @@ const FATIGUE_FIELDS: Array<{ key: "fatigue" | "energy" | "recovery" | "sleepQua
   { key: "stress", label: "Stress" },
   { key: "difficulty", label: "Difficoltà" },
   { key: "motivation", label: "Motivazione" },
+];
+
+const WEEKLY_CHECKIN_FIELDS: Array<{ key: "energy" | "sleepQuality" | "pain" | "recovery"; label: string }> = [
+  { key: "energy", label: "Energia" },
+  { key: "sleepQuality", label: "Riposo" },
+  { key: "pain", label: "Dolori" },
+  { key: "recovery", label: "Recupero" },
 ];
 
 export default function StudentDetailPage() {
@@ -114,7 +130,7 @@ export default function StudentDetailPage() {
     );
   }
 
-  const { student, plans, recentSessions, personalRecords, measurements, activity, fatigueEntries } = data;
+  const { student, plans, recentSessions, personalRecords, measurements, activity, fatigueEntries, weeklyCheckIns } = data;
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 animate-fade-in">
@@ -254,6 +270,37 @@ export default function StudentDetailPage() {
               </p>
               <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 sm:grid-cols-4">
                 {FATIGUE_FIELDS.map((f) =>
+                  entry[f.key] != null ? (
+                    <div key={f.key} className="flex items-center justify-between text-sm sm:block">
+                      <span className="text-xs text-muted-foreground">{f.label}</span>
+                      <span className="font-medium sm:ml-1">{entry[f.key]}/10</span>
+                    </div>
+                  ) : null
+                )}
+              </div>
+              {entry.notes && <p className="mt-2 text-sm text-muted-foreground">&ldquo;{entry.notes}&rdquo;</p>}
+            </div>
+          ))}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <CalendarRange size={16} /> Resoconti settimanali
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {weeklyCheckIns.length === 0 && (
+            <p className="text-sm text-muted-foreground">Nessun resoconto settimanale compilato ancora.</p>
+          )}
+          {weeklyCheckIns.map((entry) => (
+            <div key={entry.id} className="rounded-md border border-border p-3">
+              <p className="mb-2 text-xs font-medium text-muted-foreground">
+                Settimana del {format(new Date(entry.weekOf), "d MMM yyyy", { locale: it })}
+              </p>
+              <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 sm:grid-cols-4">
+                {WEEKLY_CHECKIN_FIELDS.map((f) =>
                   entry[f.key] != null ? (
                     <div key={f.key} className="flex items-center justify-between text-sm sm:block">
                       <span className="text-xs text-muted-foreground">{f.label}</span>

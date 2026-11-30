@@ -20,7 +20,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ stud
     });
     if (!student) return NextResponse.json({ error: "Allievo non trovato" }, { status: 404 });
 
-    const [plans, recentSessions, personalRecords, measurements, activity, fatigueEntries] = await Promise.all([
+    const [plans, recentSessions, personalRecords, measurements, activity, fatigueEntries, weeklyCheckIns] = await Promise.all([
       prisma.workoutPlan.findMany({
         where: { studentId, trainerId: trainer.id },
         orderBy: { updatedAt: "desc" },
@@ -51,6 +51,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ stud
         orderBy: { recordedAt: "desc" },
         take: 10,
       }),
+      prisma.weeklyCheckIn.findMany({
+        where: { studentId },
+        orderBy: { weekOf: "desc" },
+        take: 10,
+      }),
     ]);
 
     return NextResponse.json({
@@ -61,6 +66,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ stud
       measurements,
       activity,
       fatigueEntries,
+      weeklyCheckIns,
     });
   } catch (err) {
     if (err instanceof AuthError) return NextResponse.json({ error: err.message }, { status: err.status });
