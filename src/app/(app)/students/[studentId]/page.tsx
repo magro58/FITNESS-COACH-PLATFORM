@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { formatDistanceToNow, format } from "date-fns";
 import { it } from "date-fns/locale";
-import { ClipboardList, Trophy, Activity, Ruler } from "lucide-react";
+import { ClipboardList, Trophy, Activity, Ruler, ClipboardCheck } from "lucide-react";
 import { UserAvatar } from "@/components/UserAvatar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -58,7 +58,29 @@ interface StudentDetail {
     recordedAt: string;
   }>;
   activity: Array<{ id: string; message: string; createdAt: string }>;
+  fatigueEntries: Array<{
+    id: string;
+    fatigue: number | null;
+    energy: number | null;
+    recovery: number | null;
+    sleepQuality: number | null;
+    stress: number | null;
+    difficulty: number | null;
+    motivation: number | null;
+    notes: string | null;
+    recordedAt: string;
+  }>;
 }
+
+const FATIGUE_FIELDS: Array<{ key: "fatigue" | "energy" | "recovery" | "sleepQuality" | "stress" | "difficulty" | "motivation"; label: string }> = [
+  { key: "energy", label: "Energia" },
+  { key: "fatigue", label: "Fatica" },
+  { key: "recovery", label: "Recupero" },
+  { key: "sleepQuality", label: "Sonno" },
+  { key: "stress", label: "Stress" },
+  { key: "difficulty", label: "Difficoltà" },
+  { key: "motivation", label: "Motivazione" },
+];
 
 export default function StudentDetailPage() {
   const params = useParams<{ studentId: string }>();
@@ -92,8 +114,7 @@ export default function StudentDetailPage() {
     );
   }
 
-  const { student, plans, recentSessions, personalRecords, measurements, activity } = data;
-  const activePlan = plans.find((p) => p.status === "ACTIVE" && !p.isTemplate);
+  const { student, plans, recentSessions, personalRecords, measurements, activity, fatigueEntries } = data;
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 animate-fade-in">
@@ -215,6 +236,37 @@ export default function StudentDetailPage() {
       </Card>
 
       <AthleteAnalytics studentId={student.id} />
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <ClipboardCheck size={16} /> Questionari post-allenamento
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {fatigueEntries.length === 0 && (
+            <p className="text-sm text-muted-foreground">Nessun questionario compilato ancora.</p>
+          )}
+          {fatigueEntries.map((entry) => (
+            <div key={entry.id} className="rounded-md border border-border p-3">
+              <p className="mb-2 text-xs font-medium text-muted-foreground">
+                {format(new Date(entry.recordedAt), "d MMM yyyy, HH:mm", { locale: it })}
+              </p>
+              <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 sm:grid-cols-4">
+                {FATIGUE_FIELDS.map((f) =>
+                  entry[f.key] != null ? (
+                    <div key={f.key} className="flex items-center justify-between text-sm sm:block">
+                      <span className="text-xs text-muted-foreground">{f.label}</span>
+                      <span className="font-medium sm:ml-1">{entry[f.key]}/10</span>
+                    </div>
+                  ) : null
+                )}
+              </div>
+              {entry.notes && <p className="mt-2 text-sm text-muted-foreground">&ldquo;{entry.notes}&rdquo;</p>}
+            </div>
+          ))}
+        </CardContent>
+      </Card>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card>
