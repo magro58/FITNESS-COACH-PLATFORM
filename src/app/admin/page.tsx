@@ -2,9 +2,11 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Users, Dumbbell, GraduationCap, ShieldCheck, LifeBuoy, UserX, Link2 } from "lucide-react";
+import { Users, Dumbbell, GraduationCap, ShieldCheck, LifeBuoy, UserX, Link2, RefreshCw } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/Card";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { Button } from "@/components/ui/Button";
+import { useToast } from "@/components/ui/Toast";
 
 interface Stats {
   trainers: number;
@@ -18,6 +20,8 @@ interface Stats {
 
 export default function AdminDashboardPage() {
   const [stats, setStats] = useState<Stats | null>(null);
+  const [reseeding, setReseeding] = useState(false);
+  const toast = useToast();
 
   useEffect(() => {
     fetch("/api/admin/stats")
@@ -25,6 +29,20 @@ export default function AdminDashboardPage() {
       .then(setStats)
       .catch(() => setStats(null));
   }, []);
+
+  async function reseedExercises() {
+    setReseeding(true);
+    try {
+      const res = await fetch("/api/admin/exercises/reseed", { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Errore");
+      toast.success(`Catalogo ricaricato: ${data.count} esercizi`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Errore");
+    } finally {
+      setReseeding(false);
+    }
+  }
 
   const cards = stats
     ? [
@@ -104,6 +122,23 @@ export default function AdminDashboardPage() {
           <Link href="/admin/links" className="text-sm font-medium text-primary hover:underline">
             Vai ai collegamenti →
           </Link>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardContent className="flex flex-col gap-3 py-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <Dumbbell size={18} className="text-primary" />
+            <div>
+              <p className="text-sm font-medium">Catalogo esercizi</p>
+              <p className="text-xs text-muted-foreground">
+                Ricarica il catalogo globale dal file aggiornato, sostituendo quello attuale
+              </p>
+            </div>
+          </div>
+          <Button variant="outline" size="sm" loading={reseeding} onClick={reseedExercises}>
+            <RefreshCw size={15} /> Ricarica catalogo
+          </Button>
         </CardContent>
       </Card>
     </div>
