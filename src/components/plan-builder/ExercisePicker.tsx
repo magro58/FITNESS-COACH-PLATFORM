@@ -29,9 +29,14 @@ function groupOptions(options: ExerciseOption[]): [string, ExerciseOption[]][] {
 export function ExercisePicker({
   value,
   onSelect,
+  onCreateCustom,
+  creatingCustom,
 }: {
   value: string;
   onSelect: (option: { id?: string; name: string; muscleGroup?: string; videoUrl?: string }) => void;
+  /** Called when the PT wants to save the typed name as a new exercise in their own portfolio. */
+  onCreateCustom?: () => void;
+  creatingCustom?: boolean;
 }) {
   const [query, setQuery] = useState(value);
   const [muscleGroup, setMuscleGroup] = useState("");
@@ -105,7 +110,22 @@ export function ExercisePicker({
           </div>
           <div className="max-h-64 overflow-y-auto">
             {options.length === 0 && (
-              <p className="px-3 py-3 text-xs text-muted-foreground">Nessun esercizio trovato.</p>
+              <div className="space-y-2 px-3 py-3">
+                <p className="text-xs text-muted-foreground">Nessun esercizio trovato.</p>
+                {onCreateCustom && query.trim() && (
+                  <button
+                    type="button"
+                    disabled={creatingCustom}
+                    onClick={() => {
+                      setOpen(false);
+                      onCreateCustom();
+                    }}
+                    className="text-xs font-medium text-primary hover:underline disabled:opacity-60"
+                  >
+                    {creatingCustom ? "Salvataggio..." : "Salvalo nel tuo portfolio esercizi"}
+                  </button>
+                )}
+              </div>
             )}
             {groupOptions(options).map(([group, items]) => (
               <div key={group}>

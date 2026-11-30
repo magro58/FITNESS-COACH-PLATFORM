@@ -32,8 +32,11 @@ interface AnalyticsData {
     avgSessionsPerWeek: number;
     recentPRCount: number;
   };
-  volumeByDate: Array<{ date: string; volume: number; sets: number; reps: number }>;
   setsByMuscleGroup: Array<{ muscleGroup: string; sets: number }>;
+  volumeByMuscleGroup: Array<{ date: string; volume: number }>;
+  targetMuscleGroup: string | null;
+  targetMuscleGroupValue: string | null;
+  availableMuscleGroups: Array<{ value: string; label: string }>;
   loadProgression: Array<{ date: string; weightKg: number; reps: number }>;
   targetExercise: string | null;
   availableExercises: string[];
@@ -73,6 +76,7 @@ function foldIntoTopSlices(items: Array<{ muscleGroup: string; sets: number }>) 
 export function AthleteAnalytics({ studentId }: { studentId: string }) {
   const [period, setPeriod] = useState("30");
   const [exercise, setExercise] = useState("");
+  const [muscleGroup, setMuscleGroup] = useState("");
   const [data, setData] = useState<AnalyticsData | null>(null);
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === "dark";
@@ -82,10 +86,11 @@ export function AthleteAnalytics({ studentId }: { studentId: string }) {
   useEffect(() => {
     const qs = new URLSearchParams({ period });
     if (exercise) qs.set("exercise", exercise);
+    if (muscleGroup) qs.set("muscleGroup", muscleGroup);
     fetch(`/api/analytics/${studentId}?${qs.toString()}`)
       .then((r) => r.json())
       .then(setData);
-  }, [studentId, period, exercise]);
+  }, [studentId, period, exercise, muscleGroup]);
 
   return (
     <Card>
@@ -93,28 +98,13 @@ export function AthleteAnalytics({ studentId }: { studentId: string }) {
         <CardTitle className="flex items-center gap-2">
           <BarChart3 size={16} /> Analisi e progressi
         </CardTitle>
-        <div className="flex gap-2">
-          {data && data.availableExercises.length > 0 && (
-            <Select
-              value={exercise || data.targetExercise || ""}
-              onChange={(e) => setExercise(e.target.value)}
-              className="w-auto text-xs"
-            >
-              {data.availableExercises.map((ex) => (
-                <option key={ex} value={ex}>
-                  {ex}
-                </option>
-              ))}
-            </Select>
-          )}
-          <Select value={period} onChange={(e) => setPeriod(e.target.value)} className="w-auto text-xs">
-            {PERIODS.map((p) => (
-              <option key={p.value} value={p.value}>
-                {p.label}
-              </option>
-            ))}
-          </Select>
-        </div>
+        <Select value={period} onChange={(e) => setPeriod(e.target.value)} className="w-auto text-xs">
+          {PERIODS.map((p) => (
+            <option key={p.value} value={p.value}>
+              {p.label}
+            </option>
+          ))}
+        </Select>
       </CardHeader>
       <CardContent className="space-y-6">
         {!data && <Skeleton className="h-64" />}
@@ -131,7 +121,7 @@ export function AthleteAnalytics({ studentId }: { studentId: string }) {
           <>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <StatTile label="Allenamenti" value={String(data.summary.totalSessions)} />
-              <StatTile label="Volume totale" value={`${data.summary.totalVolume.toLocaleString("it-IT")} kg`} />
+              <StatTile label="Tonnellaggio totale" value={`${data.summary.totalVolume.toLocaleString("it-IT")} kg`} />
               <StatTile
                 label="Trend"
                 value={
@@ -156,40 +146,78 @@ export function AthleteAnalytics({ studentId }: { studentId: string }) {
             </div>
 
             <div>
-              <p className="mb-2 text-sm font-medium">Volume di allenamento nel tempo</p>
-              <ResponsiveContainer width="100%" height={220}>
-                <LineChart data={data.volumeByDate}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                  <XAxis dataKey="date" tick={{ fontSize: 11 }} />
-                  <YAxis tick={{ fontSize: 11 }} />
-                  <Tooltip contentStyle={{ background: "var(--card)", border: "1px solid var(--border)", borderRadius: 8, fontSize: 12 }} />
-                  <Line type="monotone" dataKey="volume" stroke={CHART_COLOR} strokeWidth={2} dot={{ r: 3 }} name="Volume (kg)" />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
-
-            {data.loadProgression.length > 0 && (
-              <div>
-                <p className="mb-2 text-sm font-medium">
-                  Andamento del carico — {exercise || data.targetExercise}
-                </p>
-                <p className="mb-2 text-xs text-muted-foreground">
-                  Carico massimo registrato dall&apos;allievo in ciascuna sessione (il peso più alto fra le serie svolte).
-                </p>
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-medium">Tonnellaggio nel tempo — {data.targetMuscleGroup ?? "—"}</p>
+                {data.availableMuscleGroups.length > 0 && (
+                  <Select
+                    value={muscleGroup || data.targetMuscleGroupValue || ""}
+                    onChange={(e) => setMuscleGroup(e.target.value)}
+                    className="w-auto text-xs"
+                  >
+                    {data.availableMuscleGroups.map((g) => (
+                      <option key={g.value} value={g.value}>
+                        {g.label}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </div>
+              {data.volumeByMuscleGroup.length > 0 ? (
                 <ResponsiveContainer width="100%" height={220}>
-                  <LineChart data={data.loadProgression}>
+                  <LineChart data={data.volumeByMuscleGroup}>
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                     <XAxis dataKey="date" tick={{ fontSize: 11 }} />
                     <YAxis tick={{ fontSize: 11 }} />
-                    <Tooltip
-                      contentStyle={{ background: "var(--card)", border: "1px solid var(--border)", borderRadius: 8, fontSize: 12 }}
-                      formatter={(value, _name, item) => [`${value} kg × ${item.payload.reps} rip.`, "Carico"]}
-                    />
-                    <Line type="monotone" dataKey="weightKg" stroke={CHART_COLOR_2} strokeWidth={2} dot={{ r: 3 }} name="Carico (kg)" />
+                    <Tooltip contentStyle={{ background: "var(--card)", border: "1px solid var(--border)", borderRadius: 8, fontSize: 12 }} />
+                    <Line type="monotone" dataKey="volume" stroke={CHART_COLOR} strokeWidth={2} dot={{ r: 3 }} name="Tonnellaggio (kg)" />
                   </LineChart>
                 </ResponsiveContainer>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  Nessun dato per questo gruppo muscolare nel periodo selezionato.
+                </p>
+              )}
+            </div>
+
+            <div>
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-medium">Andamento del carico</p>
+                {data.availableExercises.length > 0 && (
+                  <Select
+                    value={exercise || data.targetExercise || ""}
+                    onChange={(e) => setExercise(e.target.value)}
+                    className="w-auto text-xs"
+                  >
+                    {data.availableExercises.map((ex) => (
+                      <option key={ex} value={ex}>
+                        {ex}
+                      </option>
+                    ))}
+                  </Select>
+                )}
               </div>
-            )}
+              {data.loadProgression.length > 0 ? (
+                <>
+                  <p className="mb-2 text-xs text-muted-foreground">
+                    Carico massimo registrato dall&apos;allievo in ciascuna sessione (il peso più alto fra le serie svolte).
+                  </p>
+                  <ResponsiveContainer width="100%" height={220}>
+                    <LineChart data={data.loadProgression}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                      <XAxis dataKey="date" tick={{ fontSize: 11 }} />
+                      <YAxis tick={{ fontSize: 11 }} />
+                      <Tooltip
+                        contentStyle={{ background: "var(--card)", border: "1px solid var(--border)", borderRadius: 8, fontSize: 12 }}
+                        formatter={(value, _name, item) => [`${value} kg × ${item.payload.reps} rip.`, "Carico"]}
+                      />
+                      <Line type="monotone" dataKey="weightKg" stroke={CHART_COLOR_2} strokeWidth={2} dot={{ r: 3 }} name="Carico (kg)" />
+                    </LineChart>
+                  </ResponsiveContainer>
+                </>
+              ) : (
+                <p className="text-sm text-muted-foreground">Nessun dato per questo esercizio.</p>
+              )}
+            </div>
 
             {data.setsByMuscleGroup.length > 0 && (
               <MuscleGroupPie
@@ -270,7 +298,8 @@ function MuscleGroupPie({
     <div>
       <p className="mb-1 text-sm font-medium">Volume per gruppo muscolare</p>
       <p className="mb-2 text-xs text-muted-foreground">
-        Quota di serie svolte per ciascun gruppo muscolare nel periodo selezionato.
+        Quota di serie svolte per ciascun gruppo muscolare, su tutta la storia dell&apos;allievo. Non risente dei
+        filtri degli altri grafici.
       </p>
       <ResponsiveContainer width="100%" height={280}>
         <PieChart>

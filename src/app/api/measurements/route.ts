@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireRole, AuthError } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { measurementSchema } from "@/lib/validation";
+import { studentMeasurementSchema } from "@/lib/validation";
 import { notify, logActivity } from "@/lib/notifications";
 
 export async function GET(req: NextRequest) {
@@ -23,7 +23,7 @@ export async function POST(req: NextRequest) {
   try {
     const student = await requireRole("STUDENT");
     const body = await req.json().catch(() => null);
-    const parsed = measurementSchema.safeParse(body);
+    const parsed = studentMeasurementSchema.safeParse(body);
     if (!parsed.success) return NextResponse.json({ error: "Dati non validi" }, { status: 400 });
 
     const measurement = await prisma.bodyMeasurement.create({

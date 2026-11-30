@@ -7,42 +7,27 @@ import { Button } from "@/components/ui/Button";
 import { Input, Label } from "@/components/ui/Input";
 import { useToast } from "@/components/ui/Toast";
 
-const FIELDS: Array<{ key: string; label: string; suffix: string }> = [
-  { key: "weightKg", label: "Peso", suffix: "kg" },
-  { key: "bodyFatPct", label: "Massa grassa", suffix: "%" },
-  { key: "chestCm", label: "Torace", suffix: "cm" },
-  { key: "waistCm", label: "Vita", suffix: "cm" },
-  { key: "hipsCm", label: "Fianchi", suffix: "cm" },
-  { key: "armCm", label: "Braccio", suffix: "cm" },
-  { key: "thighCm", label: "Coscia", suffix: "cm" },
-];
-
 export function MeasurementForm({ onSaved }: { onSaved?: () => void }) {
   const toast = useToast();
-  const [values, setValues] = useState<Record<string, string>>({});
+  const [weight, setWeight] = useState("");
   const [saving, setSaving] = useState(false);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (weight === "") {
+      toast.error("Inserisci il tuo peso");
+      return;
+    }
     setSaving(true);
     try {
-      const payload = Object.fromEntries(
-        Object.entries(values)
-          .filter(([, v]) => v !== "")
-          .map(([k, v]) => [k, Number(v)])
-      );
-      if (Object.keys(payload).length === 0) {
-        toast.error("Inserisci almeno un valore");
-        return;
-      }
       const res = await fetch("/api/measurements", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({ weightKg: Number(weight) }),
       });
       if (!res.ok) throw new Error();
-      toast.success("Misurazione registrata");
-      setValues({});
+      toast.success("Peso registrato");
+      setWeight("");
       onSaved?.();
     } catch {
       toast.error("Errore durante il salvataggio");
@@ -59,26 +44,25 @@ export function MeasurementForm({ onSaved }: { onSaved?: () => void }) {
         </CardTitle>
       </CardHeader>
       <CardContent>
-        <form onSubmit={submit} className="space-y-3">
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {FIELDS.map((f) => (
-              <div key={f.key}>
-                <Label className="text-xs">
-                  {f.label} ({f.suffix})
-                </Label>
-                <Input
-                  type="number"
-                  step="0.1"
-                  value={values[f.key] ?? ""}
-                  onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
-                />
-              </div>
-            ))}
+        <form onSubmit={submit} className="flex items-end gap-3">
+          <div>
+            <Label className="text-xs">Peso (kg)</Label>
+            <Input
+              type="number"
+              step="0.1"
+              inputMode="decimal"
+              value={weight}
+              onChange={(e) => setWeight(e.target.value)}
+              className="w-28"
+            />
           </div>
           <Button type="submit" size="sm" loading={saving}>
-            <Plus size={14} /> Salva misurazione
+            <Plus size={14} /> Salva peso
           </Button>
         </form>
+        <p className="mt-2 text-xs text-muted-foreground">
+          Le altre misurazioni (circonferenze, massa grassa) sono rilevate dal tuo Personal Trainer.
+        </p>
       </CardContent>
     </Card>
   );

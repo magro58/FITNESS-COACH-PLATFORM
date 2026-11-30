@@ -122,6 +122,8 @@ export const planSaveSchema = z.object({
   versionNote: z.string().trim().optional().nullable(),
 });
 
+// The full shape, used by the trainer's own physical-assessment entry
+// (circumferences, body fat % — typically taken in person by the PT).
 export const measurementSchema = z.object({
   weightKg: z.number().optional().nullable(),
   bodyFatPct: z.number().optional().nullable(),
@@ -130,6 +132,20 @@ export const measurementSchema = z.object({
   hipsCm: z.number().optional().nullable(),
   armCm: z.number().optional().nullable(),
   thighCm: z.number().optional().nullable(),
+  notes: z.string().trim().optional().nullable(),
+});
+
+// What the athlete can submit themselves: just their own body weight. Any
+// other measurement (circumferences, body fat %) is taken by the trainer.
+export const studentMeasurementSchema = z.object({
+  weightKg: z.number().optional().nullable(),
+});
+
+export const anamnesisSchema = z.object({
+  pathologies: z.string().trim().optional().nullable(),
+  injuries: z.string().trim().optional().nullable(),
+  allergies: z.string().trim().optional().nullable(),
+  medications: z.string().trim().optional().nullable(),
   notes: z.string().trim().optional().nullable(),
 });
 

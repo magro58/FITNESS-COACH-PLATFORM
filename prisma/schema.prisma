@@ -56,6 +56,7 @@ model User {
   fatigueEntries           FatigueRecoveryEntry[]    @relation("FatigueForStudent")
   weeklyCheckIns           WeeklyCheckIn[]           @relation("WeeklyCheckInForStudent")
   personalRecords          PersonalRecord[]          @relation("PRsForStudent")
+  anamnesticRecord         AnamnesticRecord?         @relation("AnamnesticRecordForStudent")
 
   notifications  Notification[]  @relation("NotificationRecipient")
   activityEvents ActivityEvent[] @relation("ActivityForStudent")
@@ -452,6 +453,22 @@ model WeeklyCheckIn {
 
   @@unique([studentId, weekOf])
   @@index([studentId])
+}
+
+// The athlete's medical/health history — managed only by the trainer (the
+// athlete only ever logs their own body weight, see BodyMeasurement /
+// POST /api/measurements). One record per student, updated in place.
+model AnamnesticRecord {
+  id          String   @id @default(uuid())
+  studentId   String   @unique
+  student     User     @relation("AnamnesticRecordForStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  pathologies String?
+  injuries    String?
+  allergies   String?
+  medications String?
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 }
 
 // ---------------------------------------------------------------------------

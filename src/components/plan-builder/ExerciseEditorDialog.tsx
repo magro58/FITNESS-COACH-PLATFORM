@@ -1,9 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import { Check } from "lucide-react";
 import { Dialog } from "@/components/ui/Dialog";
 import { Button } from "@/components/ui/Button";
 import { Input, Label, Select, Textarea } from "@/components/ui/Input";
+import { useToast } from "@/components/ui/Toast";
 import { ExercisePicker } from "./ExercisePicker";
 import type { BuilderExercise } from "@/lib/plan-builder-types";
 import { cn } from "@/lib/cn";
@@ -83,9 +85,41 @@ export function ExerciseEditorDialog({
   onSave: (ex: BuilderExercise) => void;
 }) {
   const [ex, setEx] = useState<BuilderExercise>(initial);
+  const [savingToPortfolio, setSavingToPortfolio] = useState(false);
+  const [savedToPortfolio, setSavedToPortfolio] = useState(false);
+  const toast = useToast();
 
   function set<K extends keyof BuilderExercise>(key: K, value: BuilderExercise[K]) {
     setEx((prev) => ({ ...prev, [key]: value }));
+  }
+
+  async function saveToPortfolio() {
+    if (!ex.customName.trim()) return;
+    if (!ex.muscleGroup) {
+      toast.error("Seleziona il gruppo muscolare prima di salvarlo nel portfolio");
+      return;
+    }
+    setSavingToPortfolio(true);
+    try {
+      const res = await fetch("/api/exercises", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: ex.customName.trim(),
+          muscleGroup: ex.muscleGroup,
+          videoUrl: ex.videoUrl || null,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Errore");
+      set("exerciseId", data.exercise.id);
+      setSavedToPortfolio(true);
+      toast.success("Esercizio salvato nel tuo portfolio");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Errore durante il salvataggio");
+    } finally {
+      setSavingToPortfolio(false);
+    }
   }
 
   return (
@@ -104,7 +138,15 @@ export function ExerciseEditorDialog({
                 videoUrl: opt.videoUrl ?? prev.videoUrl,
               }))
             }
+            onCreateCustom={saveToPortfolio}
+            creatingCustom={savingToPortfolio}
           />
+          {savedToPortfolio && (
+            <p className="mt-1.5 flex items-center gap-1 text-xs text-muted-foreground">
+              <Check size={13} className="text-primary" /> Salvato nel tuo portfolio: lo ritroverai nelle
+              prossime ricerche.
+            </p>
+          )}
         </div>
         <div>
           <Label className="text-xs">Gruppo muscolare</Label>

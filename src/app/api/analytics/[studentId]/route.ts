@@ -11,6 +11,33 @@ function periodToDays(period: string | null): number | null {
   return Number.isFinite(n) ? n : 90;
 }
 
+type SessionWithLogs = Awaited<ReturnType<typeof fetchSessions>>[number];
+
+function fetchSessions(studentId: string, gte: Date) {
+  return prisma.workoutSession.findMany({
+    where: { studentId, status: "COMPLETED", completedAt: { gte } },
+    include: {
+      day: true,
+      exerciseLogs: { include: { setLogs: { where: { completed: true } } } },
+    },
+    orderBy: { completedAt: "asc" },
+  });
+}
+
+function sessionVolume(s: SessionWithLogs) {
+  let volume = 0;
+  let setCount = 0;
+  let repCount = 0;
+  for (const log of s.exerciseLogs) {
+    for (const set of log.setLogs) {
+      if (set.weightKg && set.reps) volume += set.weightKg * set.reps;
+      if (set.reps) repCount += set.reps;
+      setCount += 1;
+    }
+  }
+  return { volume, setCount, repCount };
+}
+
 export async function GET(req: NextRequest, { params }: { params: Promise<{ studentId: string }> }) {
   try {
     const user = await requireUser();
@@ -34,54 +61,20 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ stud
     const since = days ? new Date(Date.now() - days * 86400000) : new Date(0);
     const prevSince = days ? new Date(since.getTime() - days * 86400000) : new Date(0);
 
-    const sessions = await prisma.workoutSession.findMany({
-      where: {
-        studentId,
-        status: "COMPLETED",
-        completedAt: { gte: prevSince },
-      },
-      include: {
-        day: true,
-        exerciseLogs: {
-          where: {
-            ...(exerciseFilter ? { exerciseName: exerciseFilter } : {}),
-            ...(muscleGroupFilter ? { muscleGroup: muscleGroupFilter } : {}),
-          },
-          include: { setLogs: { where: { completed: true } } },
-        },
-      },
-      orderBy: { completedAt: "asc" },
-    });
+    // Unfiltered: every chart below reads from these two session sets and
+    // narrows down itself (per muscle group / per exercise) in memory, so
+    // one chart's selection can never change what another chart computes —
+    // the pie in particular stays general no matter what else is selected.
+    const [sessions, allTimeSessions] = await Promise.all([
+      fetchSessions(studentId, prevSince),
+      days ? fetchSessions(studentId, new Date(0)) : Promise.resolve(null),
+    ]);
+    const allTime = allTimeSessions ?? sessions;
 
     const currentSessions = sessions.filter((s) => s.completedAt && s.completedAt >= since);
     const previousSessions = sessions.filter((s) => s.completedAt && s.completedAt < since);
 
-    function sessionVolume(s: (typeof sessions)[number]) {
-      let volume = 0;
-      let setCount = 0;
-      let repCount = 0;
-      for (const log of s.exerciseLogs) {
-        for (const set of log.setLogs) {
-          if (set.weightKg && set.reps) volume += set.weightKg * set.reps;
-          if (set.reps) repCount += set.reps;
-          setCount += 1;
-        }
-      }
-      return { volume, setCount, repCount };
-    }
-
-    const volumeByDate = currentSessions.map((s) => {
-      const { volume, setCount, repCount } = sessionVolume(s);
-      return {
-        date: s.completedAt!.toISOString().slice(0, 10),
-        volume: Math.round(volume),
-        sets: setCount,
-        reps: repCount,
-        sessionName: s.day?.name ?? "Allenamento",
-      };
-    });
-
-    const currentTotalVolume = volumeByDate.reduce((a, b) => a + b.volume, 0);
+    const currentTotalVolume = currentSessions.reduce((a, s) => a + sessionVolume(s).volume, 0);
     const previousTotalVolume = previousSessions.reduce((a, s) => a + sessionVolume(s).volume, 0);
 
     const volumeChangePct =
@@ -90,26 +83,52 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ stud
         : currentTotalVolume > 0
           ? 100
           : 0;
+    const trend = volumeChangePct > 8 ? "in_crescita" : volumeChangePct < -8 ? "in_calo" : "stabile";
 
-    // Sets logged by muscle group (current period only) — a volume figure in
-    // kg would be dominated by whichever lift is heaviest, not which group
-    // was actually trained the most.
-    const muscleGroupMap = new Map<string, number>();
-    for (const s of currentSessions) {
+    // Pie: always general / all-time, independent of `period`, `muscleGroup`
+    // and `exercise` — sets logged per muscle group, ever.
+    const pieMap = new Map<string, number>();
+    for (const s of allTime) {
       for (const log of s.exerciseLogs) {
         const group = log.muscleGroup ?? "Altro";
-        const completedSets = log.setLogs.length;
-        muscleGroupMap.set(group, (muscleGroupMap.get(group) ?? 0) + completedSets);
+        pieMap.set(group, (pieMap.get(group) ?? 0) + log.setLogs.length);
       }
     }
-    const setsByMuscleGroup = [...muscleGroupMap.entries()]
+    const setsByMuscleGroup = [...pieMap.entries()]
       .map(([muscleGroup, sets]) => ({ muscleGroup: muscleGroupLabel(muscleGroup), sets }))
       .sort((a, b) => b.sets - a.sets);
 
-    // Load progression for the selected/most-logged exercise — the athlete's
-    // own logged weight, not an estimated-1RM projection.
-    const exerciseCounts = new Map<string, number>();
+    // Volume-by-muscle-group over time (own filter: muscleGroup), bound to
+    // `period` like the summary stats it sits beside.
+    const muscleGroupCounts = new Map<string, number>();
     for (const s of sessions) {
+      for (const log of s.exerciseLogs) {
+        const group = log.muscleGroup ?? "Altro";
+        muscleGroupCounts.set(group, (muscleGroupCounts.get(group) ?? 0) + log.setLogs.length);
+      }
+    }
+    const availableMuscleGroups = [...muscleGroupCounts.keys()].sort();
+    const targetMuscleGroup =
+      muscleGroupFilter ?? [...muscleGroupCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+
+    const volumeByMuscleGroup = currentSessions
+      .map((s) => {
+        let volume = 0;
+        for (const log of s.exerciseLogs) {
+          if ((log.muscleGroup ?? "Altro") !== targetMuscleGroup) continue;
+          for (const set of log.setLogs) {
+            if (set.weightKg && set.reps) volume += set.weightKg * set.reps;
+          }
+        }
+        return { date: s.completedAt!.toISOString().slice(0, 10), volume: Math.round(volume) };
+      })
+      .filter((d) => d.volume > 0);
+
+    // Load progression (own filter: exercise), the athlete's own logged
+    // weight — not an estimated-1RM projection — shown over all time so a
+    // PT can see the full progression regardless of `period`.
+    const exerciseCounts = new Map<string, number>();
+    for (const s of allTime) {
       for (const log of s.exerciseLogs) {
         exerciseCounts.set(log.exerciseName, (exerciseCounts.get(log.exerciseName) ?? 0) + 1);
       }
@@ -117,7 +136,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ stud
     const availableExercises = [...exerciseCounts.keys()].sort();
     const targetExercise = exerciseFilter ?? [...exerciseCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
 
-    const loadProgression = currentSessions
+    const loadProgression = allTime
       .filter((s) => s.exerciseLogs.some((l) => l.exerciseName === targetExercise))
       .map((s) => {
         const log = s.exerciseLogs.find((l) => l.exerciseName === targetExercise)!;
@@ -158,9 +177,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ stud
       }),
     ]);
 
-    const trend =
-      volumeChangePct > 8 ? "in_crescita" : volumeChangePct < -8 ? "in_calo" : "stabile";
-
     return NextResponse.json({
       period: days ?? "all",
       summary: {
@@ -174,8 +190,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ stud
             : 0,
         recentPRCount: personalRecords.length,
       },
-      volumeByDate,
       setsByMuscleGroup,
+      volumeByMuscleGroup,
+      targetMuscleGroup: targetMuscleGroup ? muscleGroupLabel(targetMuscleGroup) : null,
+      targetMuscleGroupValue: targetMuscleGroup,
+      availableMuscleGroups: availableMuscleGroups.map((v) => ({ value: v, label: muscleGroupLabel(v) })),
       loadProgression,
       targetExercise: targetExercise ?? null,
       availableExercises,

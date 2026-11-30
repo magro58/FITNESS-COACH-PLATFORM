@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/Button";
 import Link from "next/link";
 import { AthleteAnalytics } from "@/components/AthleteAnalytics";
 import { AthleteInsights } from "@/components/AthleteInsights";
+import { AnamnesticRecordCard } from "@/components/AnamnesticRecordCard";
 import type { AvatarConfig } from "@/lib/avatar";
 
 interface StudentDetail {
@@ -317,6 +318,8 @@ export default function StudentDetailPage() {
           ))}
         </CardContent>
       </Card>
+
+      <AnamnesticRecordCard studentId={student.id} />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card>
