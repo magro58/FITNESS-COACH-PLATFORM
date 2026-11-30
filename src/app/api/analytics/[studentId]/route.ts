@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireUser, AuthError } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { assertTrainerOwnsStudent } from "@/lib/relationships";
-import { estimate1RM } from "@/lib/training";
 import { muscleGroupLabel } from "@/lib/exercise-taxonomy";
+import { computeSustainability } from "@/lib/sustainability";
 
 function periodToDays(period: string | null): number | null {
   if (!period || period === "all") return null;
@@ -91,23 +91,23 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ stud
           ? 100
           : 0;
 
-    // Volume by muscle group (current period only)
+    // Sets logged by muscle group (current period only) — a volume figure in
+    // kg would be dominated by whichever lift is heaviest, not which group
+    // was actually trained the most.
     const muscleGroupMap = new Map<string, number>();
     for (const s of currentSessions) {
       for (const log of s.exerciseLogs) {
         const group = log.muscleGroup ?? "Altro";
-        let v = 0;
-        for (const set of log.setLogs) {
-          if (set.weightKg && set.reps) v += set.weightKg * set.reps;
-        }
-        muscleGroupMap.set(group, (muscleGroupMap.get(group) ?? 0) + v);
+        const completedSets = log.setLogs.length;
+        muscleGroupMap.set(group, (muscleGroupMap.get(group) ?? 0) + completedSets);
       }
     }
-    const volumeByMuscleGroup = [...muscleGroupMap.entries()]
-      .map(([muscleGroup, volume]) => ({ muscleGroup: muscleGroupLabel(muscleGroup), volume: Math.round(volume) }))
-      .sort((a, b) => b.volume - a.volume);
+    const setsByMuscleGroup = [...muscleGroupMap.entries()]
+      .map(([muscleGroup, sets]) => ({ muscleGroup: muscleGroupLabel(muscleGroup), sets }))
+      .sort((a, b) => b.sets - a.sets);
 
-    // e1RM progression for the selected/most-logged exercise
+    // Load progression for the selected/most-logged exercise — the athlete's
+    // own logged weight, not an estimated-1RM projection.
     const exerciseCounts = new Map<string, number>();
     for (const s of sessions) {
       for (const log of s.exerciseLogs) {
@@ -117,20 +117,19 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ stud
     const availableExercises = [...exerciseCounts.keys()].sort();
     const targetExercise = exerciseFilter ?? [...exerciseCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
 
-    const e1rmProgression = currentSessions
+    const loadProgression = currentSessions
       .filter((s) => s.exerciseLogs.some((l) => l.exerciseName === targetExercise))
       .map((s) => {
         const log = s.exerciseLogs.find((l) => l.exerciseName === targetExercise)!;
-        let best = { weightKg: 0, reps: 0, e1rm: 0 };
+        let best = { weightKg: 0, reps: 0 };
         for (const set of log.setLogs) {
-          if (set.weightKg && set.reps) {
-            const e = estimate1RM(set.weightKg, set.reps);
-            if (e > best.e1rm) best = { weightKg: set.weightKg, reps: set.reps, e1rm: e };
+          if (set.weightKg && set.weightKg > best.weightKg) {
+            best = { weightKg: set.weightKg, reps: set.reps ?? 0 };
           }
         }
         return { date: s.completedAt!.toISOString().slice(0, 10), ...best };
       })
-      .filter((d) => d.e1rm > 0);
+      .filter((d) => d.weightKg > 0);
 
     // Frequency: sessions per ISO week within current period
     const weekMap = new Map<string, number>();
@@ -176,14 +175,15 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ stud
         recentPRCount: personalRecords.length,
       },
       volumeByDate,
-      volumeByMuscleGroup,
-      e1rmProgression,
+      setsByMuscleGroup,
+      loadProgression,
       targetExercise: targetExercise ?? null,
       availableExercises,
       frequencyByWeek,
       personalRecords,
       bodyMeasurements,
       fatigueEntries,
+      sustainability: computeSustainability(fatigueEntries),
     });
   } catch (err) {
     if (err instanceof AuthError) return NextResponse.json({ error: err.message }, { status: err.status });
