@@ -225,7 +225,7 @@ export async function resetDemoData(): Promise<{ trainerId: string; studentId: s
         setNumber: setIndex + 1,
         weightKg,
         reps: ex.reps,
-        rpe: 7 + Math.min(setIndex, 2) * 0.5,
+        rpe: 7 + Math.min(setIndex, 2),
         completed: true,
         createdAt: completedAt,
       }));

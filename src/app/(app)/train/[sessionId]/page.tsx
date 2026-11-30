@@ -213,7 +213,7 @@ export default function TrainingModePage() {
                   <span className="w-6">#</span>
                   <span>Peso (kg)</span>
                   <span>Reps</span>
-                  <span>RPE</span>
+                  <span>Fatica</span>
                   <span className="w-7" />
                 </div>
                 {log.setLogs.map((set) => (
@@ -248,12 +248,20 @@ export default function TrainingModePage() {
                     />
                     <Input
                       type="number"
-                      step="0.5"
-                      inputMode="decimal"
+                      min={1}
+                      max={10}
+                      step={1}
+                      inputMode="numeric"
                       defaultValue={set.rpe ?? ""}
-                      onBlur={(e) =>
-                        updateSet(set.id, { rpe: e.target.value === "" ? null : Number(e.target.value) })
-                      }
+                      onBlur={(e) => {
+                        if (e.target.value === "") {
+                          updateSet(set.id, { rpe: null });
+                          return;
+                        }
+                        const clamped = Math.min(10, Math.max(1, Number(e.target.value)));
+                        e.target.value = String(clamped);
+                        updateSet(set.id, { rpe: clamped });
+                      }}
                       className="h-9"
                     />
                     <button

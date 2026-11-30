@@ -8,7 +8,7 @@ import { z } from "zod";
 const schema = z.object({
   weightKg: z.number().nullable().optional(),
   reps: z.number().int().nullable().optional(),
-  rpe: z.number().nullable().optional(),
+  rpe: z.number().min(1).max(10).nullable().optional(),
   rir: z.number().nullable().optional(),
   completed: z.boolean().optional(),
   toFailure: z.boolean().optional(),
