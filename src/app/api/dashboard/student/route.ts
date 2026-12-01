@@ -22,7 +22,7 @@ export async function GET() {
     startOfWeek.setHours(0, 0, 0, 0);
     startOfWeek.setDate(startOfWeek.getDate() - startOfWeek.getDay() + 1);
 
-    const [lastSession, sessionsThisWeek, recentPRs, unreadNotifications] = await Promise.all([
+    const [lastSession, sessionsThisWeek, recentPRs, unreadNotifications, pendingPlanEndSurvey] = await Promise.all([
       prisma.workoutSession.findFirst({
         where: { studentId: student.id, status: "COMPLETED" },
         orderBy: { completedAt: "desc" },
@@ -37,6 +37,16 @@ export async function GET() {
         take: 3,
       }),
       prisma.notification.count({ where: { userId: student.id, read: false } }),
+      prisma.workoutPlan.findFirst({
+        where: {
+          studentId: student.id,
+          isTemplate: false,
+          endDate: { lte: new Date() },
+          endSurvey: null,
+        },
+        orderBy: { endDate: "desc" },
+        select: { id: true, name: true },
+      }),
     ]);
 
     return NextResponse.json({
@@ -45,6 +55,7 @@ export async function GET() {
       sessionsThisWeek,
       recentPRs,
       unreadNotifications,
+      pendingPlanEndSurvey,
     });
   } catch (err) {
     if (err instanceof AuthError) return NextResponse.json({ error: err.message }, { status: err.status });

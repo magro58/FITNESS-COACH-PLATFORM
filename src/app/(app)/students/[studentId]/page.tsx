@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { formatDistanceToNow, format } from "date-fns";
 import { it } from "date-fns/locale";
-import { ClipboardList, Trophy, Activity, Ruler, ClipboardCheck, CalendarRange } from "lucide-react";
+import { ClipboardList, Trophy, Activity, Ruler, ClipboardCheck, CalendarRange, FileCheck } from "lucide-react";
+import { muscleGroupLabel } from "@/lib/exercise-taxonomy";
 import { UserAvatar } from "@/components/UserAvatar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -81,6 +82,18 @@ interface StudentDetail {
     recovery: number | null;
     notes: string | null;
   }>;
+  planEndSurveys: Array<{
+    id: string;
+    createdAt: string;
+    fatigueLevel: number | null;
+    fatigueMuscleGroups: string[];
+    stressLevel: number | null;
+    painLevel: number | null;
+    painLocation: string | null;
+    difficultyLevel: number | null;
+    notes: string | null;
+    plan: { name: string };
+  }>;
 }
 
 const FATIGUE_FIELDS: Array<{ key: "fatigue" | "energy" | "recovery" | "sleepQuality" | "stress" | "difficulty" | "motivation"; label: string }> = [
@@ -132,7 +145,7 @@ export default function StudentDetailPage() {
     );
   }
 
-  const { student, plans, recentSessions, personalRecords, measurements, activity, fatigueEntries, weeklyCheckIns } = data;
+  const { student, plans, recentSessions, personalRecords, measurements, activity, fatigueEntries, weeklyCheckIns, planEndSurveys } = data;
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 animate-fade-in">
@@ -313,6 +326,61 @@ export default function StudentDetailPage() {
                   ) : null
                 )}
               </div>
+              {entry.notes && <p className="mt-2 text-sm text-muted-foreground">&ldquo;{entry.notes}&rdquo;</p>}
+            </div>
+          ))}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <FileCheck size={16} /> Questionari di fine scheda
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {planEndSurveys.length === 0 && (
+            <p className="text-sm text-muted-foreground">Nessun questionario di fine scheda compilato ancora.</p>
+          )}
+          {planEndSurveys.map((entry) => (
+            <div key={entry.id} className="rounded-md border border-border p-3">
+              <p className="mb-2 text-xs font-medium text-muted-foreground">
+                {entry.plan.name} · {format(new Date(entry.createdAt), "d MMM yyyy", { locale: it })}
+              </p>
+              <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 sm:grid-cols-4">
+                {entry.fatigueLevel != null && (
+                  <div className="flex items-center justify-between text-sm sm:block">
+                    <span className="text-xs text-muted-foreground">Affaticamento</span>
+                    <span className="font-medium sm:ml-1">{entry.fatigueLevel}/10</span>
+                  </div>
+                )}
+                {entry.stressLevel != null && (
+                  <div className="flex items-center justify-between text-sm sm:block">
+                    <span className="text-xs text-muted-foreground">Stress</span>
+                    <span className="font-medium sm:ml-1">{entry.stressLevel}/10</span>
+                  </div>
+                )}
+                {entry.painLevel != null && (
+                  <div className="flex items-center justify-between text-sm sm:block">
+                    <span className="text-xs text-muted-foreground">Dolori/infortuni</span>
+                    <span className="font-medium sm:ml-1">{entry.painLevel}/10</span>
+                  </div>
+                )}
+                {entry.difficultyLevel != null && (
+                  <div className="flex items-center justify-between text-sm sm:block">
+                    <span className="text-xs text-muted-foreground">Difficoltà</span>
+                    <span className="font-medium sm:ml-1">{entry.difficultyLevel}/10</span>
+                  </div>
+                )}
+              </div>
+              {entry.fatigueMuscleGroups.length > 0 && (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Gruppi più affaticati: {entry.fatigueMuscleGroups.map((g) => muscleGroupLabel(g)).join(", ")}
+                </p>
+              )}
+              {entry.painLocation && (
+                <p className="mt-1 text-xs text-muted-foreground">Dolore: {entry.painLocation}</p>
+              )}
               {entry.notes && <p className="mt-2 text-sm text-muted-foreground">&ldquo;{entry.notes}&rdquo;</p>}
             </div>
           ))}

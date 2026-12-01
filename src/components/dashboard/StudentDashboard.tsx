@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { formatDistanceToNow } from "date-fns";
 import { it } from "date-fns/locale";
-import { PlayCircle, Trophy, CalendarCheck, Flame, ClipboardCheck, CheckCircle2 } from "lucide-react";
+import { PlayCircle, Trophy, CalendarCheck, Flame, ClipboardCheck, CheckCircle2, FileCheck } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
@@ -13,6 +13,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { useToast } from "@/components/ui/Toast";
 import { WeeklyCheckInDialog } from "@/components/WeeklyCheckInDialog";
+import { PlanEndSurveyDialog, type PlanEndSurveyValues } from "@/components/PlanEndSurveyDialog";
 
 interface DashboardData {
   activePlan: {
@@ -24,6 +25,7 @@ interface DashboardData {
   sessionsThisWeek: number;
   recentPRs: Array<{ id: string; exerciseName: string; weightKg: number; reps: number }>;
   unreadNotifications: number;
+  pendingPlanEndSurvey: { id: string; name: string } | null;
 }
 
 interface WeeklyCheckInState {
@@ -37,6 +39,8 @@ export function StudentDashboard() {
   const [weeklyCheckIn, setWeeklyCheckIn] = useState<WeeklyCheckInState | null>(null);
   const [checkInOpen, setCheckInOpen] = useState(false);
   const [submittingCheckIn, setSubmittingCheckIn] = useState(false);
+  const [endSurveyOpen, setEndSurveyOpen] = useState(false);
+  const [submittingEndSurvey, setSubmittingEndSurvey] = useState(false);
   const router = useRouter();
   const toast = useToast();
 
@@ -66,6 +70,26 @@ export function StudentDashboard() {
       toast.error("Errore durante l'invio del resoconto");
     } finally {
       setSubmittingCheckIn(false);
+    }
+  }
+
+  async function submitEndSurvey(values: PlanEndSurveyValues) {
+    if (!data?.pendingPlanEndSurvey) return;
+    setSubmittingEndSurvey(true);
+    try {
+      const res = await fetch(`/api/plans/${data.pendingPlanEndSurvey.id}/end-survey`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(values),
+      });
+      if (!res.ok) throw new Error();
+      setData((prev) => (prev ? { ...prev, pendingPlanEndSurvey: null } : prev));
+      setEndSurveyOpen(false);
+      toast.success("Questionario di fine scheda inviato");
+    } catch {
+      toast.error("Errore durante l'invio del questionario");
+    } finally {
+      setSubmittingEndSurvey(false);
     }
   }
 
@@ -173,6 +197,21 @@ export function StudentDashboard() {
         </Link>
       )}
 
+      {data.pendingPlanEndSurvey && (
+        <Card className="border-accent/30 bg-accent/5">
+          <CardContent className="flex flex-wrap items-center justify-between gap-3 py-5">
+            <p className="flex items-center gap-2 text-sm">
+              <FileCheck size={18} className="text-accent" />
+              La scheda &ldquo;{data.pendingPlanEndSurvey.name}&rdquo; è terminata: compila il questionario di
+              fine scheda per il tuo Personal Trainer.
+            </p>
+            <Button type="button" size="sm" onClick={() => setEndSurveyOpen(true)}>
+              Compila
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+
       {weeklyCheckIn && (
         <Card>
           <CardContent className="flex flex-wrap items-center justify-between gap-3 py-5">
@@ -207,6 +246,14 @@ export function StudentDashboard() {
         onSubmit={submitWeeklyCheckIn}
         submitting={submittingCheckIn}
         initial={weeklyCheckIn?.current ?? undefined}
+      />
+
+      <PlanEndSurveyDialog
+        open={endSurveyOpen}
+        onClose={() => setEndSurveyOpen(false)}
+        onSubmit={submitEndSurvey}
+        submitting={submittingEndSurvey}
+        planName={data.pendingPlanEndSurvey?.name}
       />
     </div>
   );

@@ -168,6 +168,16 @@ export const weeklyCheckInSchema = z.object({
   notes: z.string().trim().optional().nullable(),
 });
 
+export const planEndSurveySchema = z.object({
+  fatigueLevel: z.number().int().min(1).max(10).optional().nullable(),
+  fatigueMuscleGroups: z.array(z.string()).optional(),
+  stressLevel: z.number().int().min(1).max(10).optional().nullable(),
+  painLevel: z.number().int().min(1).max(10).optional().nullable(),
+  painLocation: z.string().trim().optional().nullable(),
+  difficultyLevel: z.number().int().min(1).max(10).optional().nullable(),
+  notes: z.string().trim().optional().nullable(),
+});
+
 export const profileUpdateSchema = z.object({
   displayName: z.string().trim().min(2).max(80),
   bio: z.string().trim().max(1000).optional().nullable(),

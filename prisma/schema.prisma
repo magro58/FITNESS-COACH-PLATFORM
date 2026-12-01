@@ -57,6 +57,7 @@ model User {
   weeklyCheckIns           WeeklyCheckIn[]           @relation("WeeklyCheckInForStudent")
   personalRecords          PersonalRecord[]          @relation("PRsForStudent")
   anamnesticRecord         AnamnesticRecord?         @relation("AnamnesticRecordForStudent")
+  planEndSurveys           PlanEndSurvey[]           @relation("PlanEndSurveyForStudent")
 
   notifications  Notification[]  @relation("NotificationRecipient")
   activityEvents ActivityEvent[] @relation("ActivityForStudent")
@@ -175,6 +176,7 @@ model WorkoutPlan {
   versions  PlanVersion[]
   sessions  WorkoutSession[]
   changelog PlanChangeLog[]
+  endSurvey PlanEndSurvey?
 
   @@index([trainerId])
   @@index([studentId])
@@ -471,6 +473,28 @@ model AnamnesticRecord {
   updatedAt   DateTime @updatedAt
 }
 
+// One-off survey prompted to the student once a WorkoutPlan's own
+// `endDate` has passed — distinct from the per-session FatigueRecoveryEntry
+// and the WeeklyCheckIn: this looks back at the whole plan period instead
+// of a single workout or week. One record per plan.
+model PlanEndSurvey {
+  id                  String      @id @default(uuid())
+  planId              String      @unique
+  plan                WorkoutPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  studentId           String
+  student             User        @relation("PlanEndSurveyForStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  fatigueLevel        Int?
+  fatigueMuscleGroups String[]    @default([])
+  stressLevel         Int?
+  painLevel           Int?
+  painLocation        String?
+  difficultyLevel     Int?
+  notes               String?
+  createdAt           DateTime    @default(now())
+
+  @@index([studentId])
+}
+
 // ---------------------------------------------------------------------------
 // Notifications & activity timeline
 // ---------------------------------------------------------------------------
@@ -486,6 +510,7 @@ enum NotificationType {
   NEW_MEASUREMENT
   STUDENT_LINKED
   WEEKLY_CHECKIN
+  PLAN_END_SURVEY
   SUPPORT_TICKET_REPLY
   SUPPORT_TICKET_NEW
   SUPPORT_TICKET_STATUS
