@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
-import { LayoutDashboard, Users, LifeBuoy, ShieldCheck, LogOut, ChevronDown, Link2 } from "lucide-react";
+import { LayoutDashboard, Users, LifeBuoy, ShieldCheck, LogOut, ChevronDown, Link2, Settings } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { useCurrentUser } from "@/components/user-context";
 import { NotificationBell } from "@/components/NotificationBell";
@@ -14,6 +14,7 @@ const adminNav = [
   { href: "/admin/users", label: "Utenti", icon: Users },
   { href: "/admin/links", label: "Collegamenti", icon: Link2 },
   { href: "/admin/tickets", label: "Ticket", icon: LifeBuoy },
+  { href: "/admin/settings", label: "Impostazioni", icon: Settings },
 ];
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
