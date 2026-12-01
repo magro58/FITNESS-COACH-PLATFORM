@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Camera, Trash2, Sparkles, Save, LifeBuoy, ChevronRight, Pencil } from "lucide-react";
+import { Camera, Trash2, Sparkles, Save, LifeBuoy, ChevronRight, Pencil, Check, Palette } from "lucide-react";
 import { useCurrentUser } from "@/components/user-context";
 import { AvatarRenderer } from "@/components/Avatar";
 import { AvatarBuilder } from "@/components/AvatarBuilder";
@@ -15,12 +15,16 @@ import { useToast } from "@/components/ui/Toast";
 import { defaultAvatarConfig, isValidAvatarConfig, type AvatarConfig } from "@/lib/avatar";
 import { TrainerLinkCard } from "@/components/TrainerLinkCard";
 import { DIRECT_UPLOAD, uploadFileDirect } from "@/lib/upload-client";
+import { ThemeToggle } from "@/components/theme-toggle";
+import { useThemeColor } from "@/components/theme-color-provider";
+import { THEME_COLOR_PRESETS } from "@/lib/theme-colors";
 
 export default function ProfilePage() {
   const user = useCurrentUser();
   const router = useRouter();
   const toast = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const { colorKey, setColorKey } = useThemeColor();
 
   const [displayName, setDisplayName] = useState(user.profile?.displayName ?? "");
   const [bio, setBio] = useState(user.profile?.bio ?? "");
@@ -224,6 +228,45 @@ export default function ProfilePage() {
               Formati supportati: JPG, PNG, WEBP, GIF. Visibile a te e al tuo{" "}
               {user.role === "TRAINER" ? "allievi collegati" : "personal trainer"}.
             </p>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Palette size={16} /> Aspetto
+          </CardTitle>
+          <CardDescription>Scegli il tema chiaro/scuro e il colore principale dell&apos;app.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm font-medium">Tema chiaro / scuro</p>
+              <p className="text-xs text-muted-foreground">Segue le impostazioni del dispositivo se non scelto.</p>
+            </div>
+            <ThemeToggle />
+          </div>
+          <div>
+            <p className="mb-2 text-sm font-medium">Colore principale</p>
+            <div className="flex flex-wrap gap-2.5">
+              {THEME_COLOR_PRESETS.map((preset) => (
+                <button
+                  key={preset.key}
+                  type="button"
+                  aria-label={preset.label}
+                  title={preset.label}
+                  onClick={() => setColorKey(preset.key)}
+                  className="flex h-9 w-9 items-center justify-center rounded-full border-2 transition"
+                  style={{
+                    backgroundColor: preset.swatch,
+                    borderColor: colorKey === preset.key ? "var(--foreground)" : "transparent",
+                  }}
+                >
+                  {colorKey === preset.key && <Check size={16} color="#ffffff" />}
+                </button>
+              ))}
+            </div>
           </div>
         </CardContent>
       </Card>

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { ThemeProvider } from "@/components/theme-provider";
+import { ThemeColorProvider } from "@/components/theme-color-provider";
 import { ToastProvider } from "@/components/ui/Toast";
 import "./globals.css";
 
@@ -51,7 +52,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     >
       <body className="min-h-full flex flex-col bg-background text-foreground">
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
-          <ToastProvider>{children}</ToastProvider>
+          <ThemeColorProvider>
+            <ToastProvider>{children}</ToastProvider>
+          </ThemeColorProvider>
         </ThemeProvider>
       </body>
     </html>
