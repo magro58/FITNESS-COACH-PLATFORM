@@ -2,10 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Save, Copy, Trash2, History } from "lucide-react";
+import { Plus, Save, Copy, Trash2, History, MessageSquareText } from "lucide-react";
+import { format } from "date-fns";
+import { it } from "date-fns/locale";
 import { Button } from "@/components/ui/Button";
 import { Input, Label, Textarea, Select } from "@/components/ui/Input";
-import { Card, CardContent } from "@/components/ui/Card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { useToast } from "@/components/ui/Toast";
 import { DayEditor } from "./DayEditor";
@@ -24,6 +26,7 @@ export function PlanBuilder({
   currentVersionNumber,
   isAssigned,
   preselectStudentId,
+  studentNotes,
 }: {
   mode: "create" | "edit";
   planId?: string;
@@ -31,6 +34,7 @@ export function PlanBuilder({
   currentVersionNumber?: number;
   isAssigned?: boolean;
   preselectStudentId?: string;
+  studentNotes?: Array<{ id: string; body: string; createdAt: string }>;
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -249,6 +253,30 @@ export function PlanBuilder({
           </label>
         </CardContent>
       </Card>
+
+      {mode === "edit" && (
+        <Card id="student-notes">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <MessageSquareText size={16} /> Note dell&apos;allievo sulla scheda
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {!studentNotes || studentNotes.length === 0 ? (
+              <p className="text-sm text-muted-foreground">L&apos;allievo non ha ancora inviato note su questa scheda.</p>
+            ) : (
+              studentNotes.map((n) => (
+                <div key={n.id} className="rounded-md border border-border p-3">
+                  <p className="mb-1 text-xs text-muted-foreground">
+                    {format(new Date(n.createdAt), "d MMM yyyy 'alle' HH:mm", { locale: it })}
+                  </p>
+                  <p className="whitespace-pre-wrap text-sm">{n.body}</p>
+                </div>
+              ))
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       <div>
         <div className="mb-3 flex flex-wrap items-center gap-2">

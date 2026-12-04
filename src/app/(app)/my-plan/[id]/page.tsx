@@ -2,10 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { PlayCircle, Video } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/Card";
+import { format } from "date-fns";
+import { it } from "date-fns/locale";
+import { PlayCircle, Video, Send, MessageSquareText } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
+import { Textarea } from "@/components/ui/Input";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { useToast } from "@/components/ui/Toast";
@@ -29,6 +32,12 @@ interface PlanDay {
   exercises: PlanExercise[];
 }
 
+interface PlanNoteEntry {
+  id: string;
+  body: string;
+  createdAt: string;
+}
+
 interface PlanData {
   id: string;
   name: string;
@@ -37,6 +46,7 @@ interface PlanData {
   notes: string | null;
   currentVersionNumber: number;
   versions: Array<{ days: PlanDay[] }>;
+  studentNotes: PlanNoteEntry[];
 }
 
 export default function MyPlanDetailPage() {
@@ -46,6 +56,8 @@ export default function MyPlanDetailPage() {
   const [plan, setPlan] = useState<PlanData | null>(null);
   const [error, setError] = useState(false);
   const [startingDayId, setStartingDayId] = useState<string | null>(null);
+  const [noteDraft, setNoteDraft] = useState("");
+  const [sendingNote, setSendingNote] = useState(false);
 
   useEffect(() => {
     fetch(`/api/plans/${params.id}`)
@@ -71,6 +83,27 @@ export default function MyPlanDetailPage() {
     } catch {
       toast.error("Errore durante l'avvio dell'allenamento");
       setStartingDayId(null);
+    }
+  }
+
+  async function sendNote() {
+    if (!plan || !noteDraft.trim()) return;
+    setSendingNote(true);
+    try {
+      const res = await fetch(`/api/plans/${plan.id}/notes`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ body: noteDraft.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      setPlan((p) => (p ? { ...p, studentNotes: [data.note, ...p.studentNotes] } : p));
+      setNoteDraft("");
+      toast.success("Nota inviata al tuo PT");
+    } catch (err) {
+      toast.error(err instanceof Error && err.message ? err.message : "Errore durante l'invio");
+    } finally {
+      setSendingNote(false);
     }
   }
 
@@ -133,6 +166,44 @@ export default function MyPlanDetailPage() {
           </CardContent>
         </Card>
       ))}
+
+      <Card id="student-notes">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <MessageSquareText size={16} /> Note per il tuo PT
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="space-y-2">
+            <Textarea
+              value={noteDraft}
+              onChange={(e) => setNoteDraft(e.target.value)}
+              placeholder="Scrivi una nota sulla scheda per il tuo Personal Trainer..."
+              rows={3}
+            />
+            <div className="flex justify-end">
+              <Button size="sm" loading={sendingNote} disabled={!noteDraft.trim()} onClick={sendNote}>
+                <Send size={14} /> Invia nota
+              </Button>
+            </div>
+          </div>
+
+          {plan.studentNotes.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Non hai ancora inviato note su questa scheda.</p>
+          ) : (
+            <div className="space-y-2">
+              {plan.studentNotes.map((n) => (
+                <div key={n.id} className="rounded-md border border-border p-3">
+                  <p className="mb-1 text-xs text-muted-foreground">
+                    {format(new Date(n.createdAt), "d MMM yyyy 'alle' HH:mm", { locale: it })}
+                  </p>
+                  <p className="whitespace-pre-wrap text-sm">{n.body}</p>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }

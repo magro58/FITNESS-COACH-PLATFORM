@@ -178,6 +178,10 @@ export const planEndSurveySchema = z.object({
   notes: z.string().trim().optional().nullable(),
 });
 
+export const planNoteSchema = z.object({
+  body: z.string().trim().min(1, "Scrivi qualcosa prima di inviare").max(2000),
+});
+
 export const profileUpdateSchema = z.object({
   displayName: z.string().trim().min(2).max(80),
   bio: z.string().trim().max(1000).optional().nullable(),

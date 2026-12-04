@@ -5,7 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { CheckCircle2, Circle, Video, StickyNote, Flag } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
+import { Input, Select } from "@/components/ui/Input";
 import { Badge } from "@/components/ui/Badge";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { RestTimer } from "@/components/RestTimer";
@@ -209,7 +209,7 @@ export default function TrainingModePage() {
               </div>
 
               <div className="space-y-1.5">
-                <div className="grid grid-cols-[auto_1fr_1fr_1fr_auto] items-center gap-2 px-1 text-[11px] font-medium uppercase text-muted-foreground">
+                <div className="grid grid-cols-[auto_1fr_1fr_1.5fr_auto] items-center gap-2 px-1 text-[11px] font-medium uppercase text-muted-foreground">
                   <span className="w-6">#</span>
                   <span>Peso (kg)</span>
                   <span>Reps</span>
@@ -220,7 +220,7 @@ export default function TrainingModePage() {
                   <div
                     key={set.id}
                     className={cn(
-                      "grid grid-cols-[auto_1fr_1fr_1fr_auto] items-center gap-2 rounded-md p-1 transition",
+                      "grid grid-cols-[auto_1fr_1fr_1.5fr_auto] items-center gap-2 rounded-md p-1 transition",
                       set.completed && "bg-primary/5"
                     )}
                   >
@@ -246,24 +246,25 @@ export default function TrainingModePage() {
                       }
                       className="h-9"
                     />
-                    <Input
-                      type="number"
-                      min={1}
-                      max={10}
-                      step={1}
-                      inputMode="numeric"
-                      defaultValue={set.rpe ?? ""}
-                      onBlur={(e) => {
-                        if (e.target.value === "") {
-                          updateSet(set.id, { rpe: null });
-                          return;
-                        }
-                        const clamped = Math.min(10, Math.max(1, Number(e.target.value)));
-                        e.target.value = String(clamped);
-                        updateSet(set.id, { rpe: clamped });
-                      }}
-                      className="h-9"
-                    />
+                    <Select
+                      value={set.rpe != null ? String(set.rpe) : ""}
+                      onChange={(e) =>
+                        updateSet(set.id, { rpe: e.target.value === "" ? null : Number(e.target.value) })
+                      }
+                      className="h-9 truncate text-xs"
+                    >
+                      <option value="">-</option>
+                      <option value="1">1 · Fatica minima</option>
+                      <option value="2">2</option>
+                      <option value="3">3</option>
+                      <option value="4">4</option>
+                      <option value="5">5 · Mediamente faticoso</option>
+                      <option value="6">6</option>
+                      <option value="7">7</option>
+                      <option value="8">8</option>
+                      <option value="9">9</option>
+                      <option value="10">10 · Estremamente faticoso</option>
+                    </Select>
                     <button
                       type="button"
                       onClick={() => toggleComplete(log, set)}

@@ -15,6 +15,7 @@ export default function EditPlanPage() {
   const params = useParams<{ id: string }>();
   const [builderPlan, setBuilderPlan] = useState<BuilderPlan | null>(null);
   const [meta, setMeta] = useState<{ versionNumber: number; isAssigned: boolean } | null>(null);
+  const [studentNotes, setStudentNotes] = useState<Array<{ id: string; body: string; createdAt: string }>>([]);
   const [error, setError] = useState(false);
 
   useEffect(() => {
@@ -45,6 +46,7 @@ export default function EditPlanPage() {
           })),
         });
         setMeta({ versionNumber: p.currentVersionNumber, isAssigned: !!p.studentId });
+        setStudentNotes(p.studentNotes ?? []);
       })
       .catch(() => setError(true));
   }, [params.id]);
@@ -70,6 +72,7 @@ export default function EditPlanPage() {
       initialPlan={builderPlan}
       currentVersionNumber={meta?.versionNumber}
       isAssigned={meta?.isAssigned}
+      studentNotes={studentNotes}
     />
   );
 }

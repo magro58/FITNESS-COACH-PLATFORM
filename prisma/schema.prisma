@@ -58,6 +58,7 @@ model User {
   personalRecords          PersonalRecord[]          @relation("PRsForStudent")
   anamnesticRecord         AnamnesticRecord?         @relation("AnamnesticRecordForStudent")
   planEndSurveys           PlanEndSurvey[]           @relation("PlanEndSurveyForStudent")
+  planNotes                PlanNote[]                @relation("PlanNoteAuthor")
 
   notifications  Notification[]  @relation("NotificationRecipient")
   activityEvents ActivityEvent[] @relation("ActivityForStudent")
@@ -173,10 +174,11 @@ model WorkoutPlan {
   createdAt            DateTime   @default(now())
   updatedAt            DateTime   @updatedAt
 
-  versions  PlanVersion[]
-  sessions  WorkoutSession[]
-  changelog PlanChangeLog[]
-  endSurvey PlanEndSurvey?
+  versions     PlanVersion[]
+  sessions     WorkoutSession[]
+  changelog    PlanChangeLog[]
+  endSurvey    PlanEndSurvey?
+  studentNotes PlanNote[]
 
   @@index([trainerId])
   @@index([studentId])
@@ -495,6 +497,19 @@ model PlanEndSurvey {
   @@index([studentId])
 }
 
+model PlanNote {
+  id        String      @id @default(uuid())
+  planId    String
+  plan      WorkoutPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  studentId String
+  student   User        @relation("PlanNoteAuthor", fields: [studentId], references: [id], onDelete: Cascade)
+  body      String
+  createdAt DateTime    @default(now())
+
+  @@index([planId])
+  @@index([studentId])
+}
+
 // ---------------------------------------------------------------------------
 // Notifications & activity timeline
 // ---------------------------------------------------------------------------
@@ -511,6 +526,7 @@ enum NotificationType {
   STUDENT_LINKED
   WEEKLY_CHECKIN
   PLAN_END_SURVEY
+  PLAN_NOTE
   SUPPORT_TICKET_REPLY
   SUPPORT_TICKET_NEW
   SUPPORT_TICKET_STATUS

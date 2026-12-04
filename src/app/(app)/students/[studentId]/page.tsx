@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { formatDistanceToNow, format } from "date-fns";
 import { it } from "date-fns/locale";
-import { ClipboardList, Trophy, Activity, Ruler, ClipboardCheck, CalendarRange, FileCheck } from "lucide-react";
+import { ClipboardList, Trophy, Activity, Ruler, ClipboardCheck, CalendarRange, FileCheck, MessageSquareText, ArrowRight } from "lucide-react";
 import { muscleGroupLabel } from "@/lib/exercise-taxonomy";
 import { UserAvatar } from "@/components/UserAvatar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
@@ -94,6 +94,12 @@ interface StudentDetail {
     notes: string | null;
     plan: { name: string };
   }>;
+  planNotes: Array<{
+    id: string;
+    body: string;
+    createdAt: string;
+    plan: { id: string; name: string };
+  }>;
 }
 
 const FATIGUE_FIELDS: Array<{ key: "fatigue" | "energy" | "recovery" | "sleepQuality" | "stress" | "difficulty" | "motivation"; label: string }> = [
@@ -145,7 +151,7 @@ export default function StudentDetailPage() {
     );
   }
 
-  const { student, plans, recentSessions, personalRecords, measurements, activity, fatigueEntries, weeklyCheckIns, planEndSurveys } = data;
+  const { student, plans, recentSessions, personalRecords, measurements, activity, fatigueEntries, weeklyCheckIns, planEndSurveys, planNotes } = data;
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 animate-fade-in">
@@ -384,6 +390,34 @@ export default function StudentDetailPage() {
               {entry.notes && <p className="mt-2 text-sm text-muted-foreground">&ldquo;{entry.notes}&rdquo;</p>}
             </div>
           ))}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <MessageSquareText size={16} /> Note dell&apos;allievo sulla scheda
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {planNotes.length === 0 ? (
+            <p className="text-sm text-muted-foreground">L&apos;allievo non ha ancora inviato note su nessuna scheda.</p>
+          ) : (
+            <>
+              <div className="rounded-md border border-border p-3">
+                <p className="mb-1 text-xs font-medium text-muted-foreground">
+                  {planNotes[0].plan.name} · {format(new Date(planNotes[0].createdAt), "d MMM yyyy", { locale: it })}
+                  {planNotes.length > 1 ? ` · ${planNotes.length} note totali` : ""}
+                </p>
+                <p className="line-clamp-2 text-sm text-foreground/90">{planNotes[0].body}</p>
+              </div>
+              <Link href={`/plans/${planNotes[0].plan.id}#student-notes`}>
+                <Button size="sm" variant="outline">
+                  Vai alle note <ArrowRight size={14} />
+                </Button>
+              </Link>
+            </>
+          )}
         </CardContent>
       </Card>
 

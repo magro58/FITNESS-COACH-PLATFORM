@@ -15,6 +15,7 @@ async function loadPlanForViewer(planId: string, userId: string, role: string) {
         include: { days: { orderBy: { orderIndex: "asc" }, include: { exercises: { orderBy: { orderIndex: "asc" } } } } },
       },
       student: { select: { id: true, profile: true } },
+      studentNotes: { orderBy: { createdAt: "desc" } },
     },
   });
   if (!plan) return null;
