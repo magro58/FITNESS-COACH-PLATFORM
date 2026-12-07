@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { planSaveSchema } from "@/lib/validation";
 import { createPlanVersion, computeChangeSummary } from "@/lib/plans";
 import { notify, logActivity } from "@/lib/notifications";
+import { assertTrainerOwnsStudent } from "@/lib/relationships";
 
 async function loadPlanForViewer(planId: string, userId: string, role: string) {
   const plan = await prisma.workoutPlan.findUnique({
@@ -76,7 +77,22 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       return NextResponse.json({ error: "Scheda non trovata" }, { status: 404 });
     }
 
-    const isAssigned = !!plan.studentId;
+    if (data.studentId) {
+      try {
+        await assertTrainerOwnsStudent(trainer.id, data.studentId);
+      } catch {
+        return NextResponse.json({ error: "Allievo non valido" }, { status: 403 });
+      }
+    }
+
+    const hadStudent = !!plan.studentId;
+    const willHaveStudent = !!data.studentId;
+    // A template is a reusable, unassigned blueprint: assigning a student
+    // to it turns it into a concrete plan for that athlete, so the two
+    // states are mutually exclusive (same invariant as /plans/[id]/assign).
+    const nextIsTemplate = willHaveStudent ? false : data.isTemplate ?? false;
+
+    const isAssigned = hadStudent;
     const currentVersion = plan.versions[0];
 
     let newVersionNumber = plan.currentVersionNumber;
@@ -107,6 +123,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       });
     }
 
+    const newlyAssigned = willHaveStudent && (!hadStudent || data.studentId !== plan.studentId);
+
     const updated = await prisma.workoutPlan.update({
       where: { id: plan.id },
       data: {
@@ -117,10 +135,14 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
         endDate: data.endDate ? new Date(data.endDate) : null,
         notes: data.notes ?? null,
         currentVersionNumber: newVersionNumber,
+        studentId: data.studentId ?? null,
+        isTemplate: nextIsTemplate,
+        status: willHaveStudent ? "ACTIVE" : "DRAFT",
+        ...(newlyAssigned ? { assignedAt: new Date() } : {}),
       },
     });
 
-    if (isAssigned && plan.studentId) {
+    if (isAssigned && !newlyAssigned && willHaveStudent && plan.studentId) {
       await prisma.planChangeLog.create({
         data: {
           planId: plan.id,
@@ -141,6 +163,23 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
         studentId: plan.studentId,
         type: "PLAN_UPDATED",
         message: `Hai modificato la scheda "${updated.name}" (v${newVersionNumber})`,
+      });
+    }
+
+    if (newlyAssigned && data.studentId) {
+      await notify({
+        userId: data.studentId,
+        type: "PLAN_ASSIGNED",
+        title: `Ti è stata assegnata una nuova scheda: ${updated.name}`,
+        body: updated.goal ?? undefined,
+        resourceType: "plan",
+        resourceId: plan.id,
+      });
+      await logActivity({
+        trainerId: trainer.id,
+        studentId: data.studentId,
+        type: "PLAN_ASSIGNED",
+        message: `Hai assegnato la scheda "${updated.name}"`,
       });
     }
 

@@ -125,6 +125,10 @@ export function PlanBuilder({
       } else {
         setVersion(data.versionNumber ?? data.plan.currentVersionNumber);
         setAssigned(!!data.plan.studentId);
+        setPlan((p) => ({ ...p, studentId: data.plan.studentId ?? null, isTemplate: data.plan.isTemplate }));
+        if (data.plan.isTemplate !== payload.isTemplate) {
+          toast.info("Una scheda assegnata a un allievo non può restare un template: l'ho tenuta assegnata.");
+        }
         router.refresh();
       }
     } catch (err) {
