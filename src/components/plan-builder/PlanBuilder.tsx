@@ -73,7 +73,7 @@ export function PlanBuilder({
       let weeks = p.weeklyProgressionWeeks;
       if (p.startDate && p.endDate) {
         const days = Math.round((new Date(p.endDate).getTime() - new Date(p.startDate).getTime()) / 86400000);
-        if (days > 0) weeks = Math.max(1, Math.round(days / 7));
+        if (days > 0) weeks = Math.max(1, Math.min(24, Math.round(days / 7)));
       }
       return { ...p, weeklyProgressionEnabled: true, weeklyProgressionWeeks: weeks || 4 };
     });
@@ -373,19 +373,19 @@ export function PlanBuilder({
           {plan.weeklyProgressionEnabled && (
             <div className="flex flex-wrap items-center gap-2 border-t border-dashed border-border pt-3 text-sm">
               <span>Durata macrociclo</span>
-              <Input
-                type="number"
-                min={1}
-                max={52}
+              <Select
                 value={plan.weeklyProgressionWeeks}
                 onChange={(e) =>
-                  setPlan((p) => ({
-                    ...p,
-                    weeklyProgressionWeeks: Math.max(1, Math.min(52, Number(e.target.value) || 1)),
-                  }))
+                  setPlan((p) => ({ ...p, weeklyProgressionWeeks: Number(e.target.value) }))
                 }
-                className="h-8 w-16 text-center"
-              />
+                className="h-8 w-20 text-center"
+              >
+                {Array.from({ length: 24 }, (_, i) => i + 1).map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </Select>
               <span className="text-muted-foreground">settimane</span>
             </div>
           )}

@@ -110,7 +110,7 @@ export const planDaySchema = z.object({
 });
 
 export const planWeekSchema = z.object({
-  weekNumber: z.number().int().min(1).max(52),
+  weekNumber: z.number().int().min(1).max(24),
   days: z.array(planDaySchema).default([]),
 });
 
@@ -129,7 +129,7 @@ export const planSaveSchema = z.object({
   // customized — any week number not present here just follows `days` (the
   // template).
   weeklyProgressionEnabled: z.boolean().optional(),
-  weeklyProgressionWeeks: z.number().int().min(1).max(52).optional().nullable(),
+  weeklyProgressionWeeks: z.number().int().min(1).max(24).optional().nullable(),
   weeks: z.array(planWeekSchema).optional().default([]),
 });
 
