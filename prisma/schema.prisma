@@ -174,6 +174,11 @@ model WorkoutPlan {
   createdAt            DateTime   @default(now())
   updatedAt            DateTime   @updatedAt
 
+  // Macrociclo: when enabled, individual weeks (microcicli) can override the
+  // template's days/exercises — see PlanWeek.
+  weeklyProgressionEnabled Boolean @default(false)
+  weeklyProgressionWeeks   Int?
+
   versions     PlanVersion[]
   sessions     WorkoutSession[]
   changelog    PlanChangeLog[]
@@ -195,15 +200,37 @@ model PlanVersion {
   createdAt     DateTime    @default(now())
 
   days     PlanDay[]
+  weeks    PlanWeek[]
   sessions WorkoutSession[]
 
   @@unique([planId, versionNumber])
   @@index([planId])
 }
 
+// A microciclo: one week of the macrociclo. Only created for weeks the
+// trainer has actually customized — a week with no PlanWeek row here just
+// follows the version's template days unchanged.
+model PlanWeek {
+  id         String      @id @default(uuid())
+  versionId  String
+  version    PlanVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  weekNumber Int
+  createdAt  DateTime    @default(now())
+
+  days PlanDay[]
+
+  @@unique([versionId, weekNumber])
+  @@index([versionId])
+}
+
 model PlanDay {
   id         String      @id @default(uuid())
   versionId  String
+  // Null: this is a template day. Set: this day belongs to that specific
+  // microciclo instead, overriding the template day of the same name only
+  // for that week.
+  weekId     String?
+  week       PlanWeek?   @relation(fields: [weekId], references: [id], onDelete: Cascade)
   version    PlanVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
   name       String
   orderIndex Int
@@ -213,6 +240,7 @@ model PlanDay {
   sessions  WorkoutSession[]
 
   @@index([versionId])
+  @@index([weekId])
 }
 
 model PlanExercise {
@@ -298,6 +326,10 @@ model WorkoutSession {
   planVersion     PlanVersion?  @relation(fields: [planVersionId], references: [id], onDelete: SetNull)
   dayId           String?
   day             PlanDay?      @relation(fields: [dayId], references: [id], onDelete: SetNull)
+  // Which microciclo's targets this session actually used, resolved from
+  // the student's completed-session count for this day at creation time.
+  // Null when the plan has no weekly progression configured.
+  weekNumber      Int?
   status          SessionStatus @default(IN_PROGRESS)
   startedAt       DateTime      @default(now())
   completedAt     DateTime?

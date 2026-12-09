@@ -30,6 +30,8 @@ interface PlanDay {
   name: string;
   notes: string | null;
   exercises: PlanExercise[];
+  currentWeek?: number | null;
+  totalWeeks?: number | null;
 }
 
 interface PlanNoteEntry {
@@ -127,7 +129,14 @@ export default function MyPlanDetailPage() {
         <Card key={day.id}>
           <CardContent className="space-y-3 pt-5">
             <div className="flex items-center justify-between">
-              <p className="font-semibold">{day.name}</p>
+              <div className="flex items-center gap-2">
+                <p className="font-semibold">{day.name}</p>
+                {day.currentWeek != null && day.totalWeeks != null && (
+                  <Badge variant="accent">
+                    Settimana {day.currentWeek} di {day.totalWeeks}
+                  </Badge>
+                )}
+              </div>
               <Button size="sm" loading={startingDayId === day.id} onClick={() => startDay(day.id)}>
                 <PlayCircle size={15} /> Inizia
               </Button>

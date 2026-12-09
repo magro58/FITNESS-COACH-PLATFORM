@@ -109,6 +109,11 @@ export const planDaySchema = z.object({
   exercises: z.array(planExerciseSchema).default([]),
 });
 
+export const planWeekSchema = z.object({
+  weekNumber: z.number().int().min(1).max(52),
+  days: z.array(planDaySchema).default([]),
+});
+
 export const planSaveSchema = z.object({
   name: z.string().trim().min(1, "Nome scheda richiesto").max(120),
   description: z.string().trim().optional().nullable(),
@@ -120,6 +125,12 @@ export const planSaveSchema = z.object({
   studentId: z.string().optional().nullable(),
   days: z.array(planDaySchema).default([]),
   versionNote: z.string().trim().optional().nullable(),
+  // Macrociclo: weeks[] holds only the microcicli the trainer has actually
+  // customized — any week number not present here just follows `days` (the
+  // template).
+  weeklyProgressionEnabled: z.boolean().optional(),
+  weeklyProgressionWeeks: z.number().int().min(1).max(52).optional().nullable(),
+  weeks: z.array(planWeekSchema).optional().default([]),
 });
 
 // The full shape, used by the trainer's own physical-assessment entry

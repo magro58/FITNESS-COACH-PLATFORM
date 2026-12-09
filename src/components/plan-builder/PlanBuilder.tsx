@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Save, Copy, Trash2, History, MessageSquareText } from "lucide-react";
+import { Plus, Save, Copy, Trash2, History, MessageSquareText, Layers, RotateCcw } from "lucide-react";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
 import { Button } from "@/components/ui/Button";
@@ -12,7 +12,14 @@ import { Badge } from "@/components/ui/Badge";
 import { useToast } from "@/components/ui/Toast";
 import { DayEditor } from "./DayEditor";
 import { cn } from "@/lib/cn";
-import { emptyDay, emptyPlan, clientId, type BuilderPlan, type BuilderDay } from "@/lib/plan-builder-types";
+import {
+  emptyDay,
+  emptyPlan,
+  emptyBuilderDayFrom,
+  clientId,
+  type BuilderPlan,
+  type BuilderDay,
+} from "@/lib/plan-builder-types";
 
 interface StudentOption {
   studentId: string;
@@ -44,8 +51,63 @@ export function PlanBuilder({
   const [version, setVersion] = useState(currentVersionNumber);
   const [assigned, setAssigned] = useState(isAssigned);
   const [activeDay, setActiveDay] = useState(0);
+  const [activeWeek, setActiveWeek] = useState<"template" | number>("template");
   const [students, setStudents] = useState<StudentOption[]>([]);
   const [saving, setSaving] = useState(false);
+
+  const currentDay = plan.days[activeDay];
+  const currentDayName = currentDay?.name ?? "";
+  const currentOverride =
+    typeof activeWeek === "number"
+      ? plan.weekOverrides.find((w) => w.weekNumber === activeWeek && w.templateDayName === currentDayName)
+      : undefined;
+
+  function selectDay(index: number) {
+    setActiveDay(index);
+    setActiveWeek("template");
+  }
+
+  function toggleProgression(checked: boolean) {
+    setPlan((p) => {
+      if (!checked) return { ...p, weeklyProgressionEnabled: false };
+      let weeks = p.weeklyProgressionWeeks;
+      if (p.startDate && p.endDate) {
+        const days = Math.round((new Date(p.endDate).getTime() - new Date(p.startDate).getTime()) / 86400000);
+        if (days > 0) weeks = Math.max(1, Math.round(days / 7));
+      }
+      return { ...p, weeklyProgressionEnabled: true, weeklyProgressionWeeks: weeks || 4 };
+    });
+    setActiveWeek("template");
+  }
+
+  function forkWeek(weekNumber: number) {
+    if (!currentDay) return;
+    setPlan((p) => ({
+      ...p,
+      weekOverrides: [
+        ...p.weekOverrides,
+        { weekNumber, templateDayName: currentDayName, day: emptyBuilderDayFrom(currentDay) },
+      ],
+    }));
+  }
+
+  function restoreWeek(weekNumber: number) {
+    setPlan((p) => ({
+      ...p,
+      weekOverrides: p.weekOverrides.filter(
+        (w) => !(w.weekNumber === weekNumber && w.templateDayName === currentDayName)
+      ),
+    }));
+  }
+
+  function updateWeekOverrideDay(weekNumber: number, dayName: string, day: BuilderDay) {
+    setPlan((p) => ({
+      ...p,
+      weekOverrides: p.weekOverrides.map((w) =>
+        w.weekNumber === weekNumber && w.templateDayName === dayName ? { ...w, day } : w
+      ),
+    }));
+  }
 
   useEffect(() => {
     fetch("/api/students")
@@ -60,6 +122,7 @@ export function PlanBuilder({
   function addDay() {
     setPlan((p) => ({ ...p, days: [...p.days, emptyDay(p.days.length)] }));
     setActiveDay(plan.days.length);
+    setActiveWeek("template");
   }
 
   function duplicateDay(index: number) {
@@ -79,8 +142,14 @@ export function PlanBuilder({
       toast.error("La scheda deve avere almeno una giornata");
       return;
     }
-    setPlan((p) => ({ ...p, days: p.days.filter((_, i) => i !== index) }));
+    const removedName = plan.days[index]?.name;
+    setPlan((p) => ({
+      ...p,
+      days: p.days.filter((_, i) => i !== index),
+      weekOverrides: p.weekOverrides.filter((w) => w.templateDayName !== removedName),
+    }));
     setActiveDay((a) => Math.max(0, a - (index <= a ? 1 : 0)));
+    setActiveWeek("template");
   }
 
   async function save() {
@@ -109,6 +178,26 @@ export function PlanBuilder({
           notes: d.notes || null,
           exercises: d.exercises.map((e, eIdx) => ({ ...e, orderIndex: eIdx })),
         })),
+        weeklyProgressionEnabled: plan.weeklyProgressionEnabled,
+        weeklyProgressionWeeks: plan.weeklyProgressionEnabled ? plan.weeklyProgressionWeeks : null,
+        weeks: plan.weeklyProgressionEnabled
+          ? Array.from(new Set(plan.weekOverrides.map((w) => w.weekNumber)))
+              .sort((a, b) => a - b)
+              .map((weekNumber) => ({
+                weekNumber,
+                days: plan.weekOverrides
+                  .filter((w) => w.weekNumber === weekNumber)
+                  .map((w) => {
+                    const templateIndex = plan.days.findIndex((d) => d.name === w.templateDayName);
+                    return {
+                      name: w.templateDayName,
+                      orderIndex: templateIndex === -1 ? 0 : templateIndex,
+                      notes: w.day.notes || null,
+                      exercises: w.day.exercises.map((e, eIdx) => ({ ...e, orderIndex: eIdx })),
+                    };
+                  }),
+              }))
+          : [],
       };
 
       const res = await fetch(mode === "create" ? "/api/plans" : `/api/plans/${planId}`, {
@@ -258,6 +347,51 @@ export function PlanBuilder({
         </CardContent>
       </Card>
 
+      <Card className={cn(plan.weeklyProgressionEnabled && "border-primary/50 ring-2 ring-primary/10")}>
+        <CardContent className="space-y-3 pt-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="max-w-md">
+              <p className="flex items-center gap-2 text-sm font-semibold">
+                <Layers size={15} /> Programmazione a settimane
+              </p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Dividi la scheda in microcicli (settimane) e personalizza liberamente esercizi, serie,
+                ripetizioni, RIR, recupero e tecniche per ciascuna, senza toccare il template né le altre
+                settimane.
+              </p>
+            </div>
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={plan.weeklyProgressionEnabled}
+                onChange={(e) => toggleProgression(e.target.checked)}
+                className="h-4 w-4 rounded border-border"
+              />
+              Attiva
+            </label>
+          </div>
+          {plan.weeklyProgressionEnabled && (
+            <div className="flex flex-wrap items-center gap-2 border-t border-dashed border-border pt-3 text-sm">
+              <span>Durata macrociclo</span>
+              <Input
+                type="number"
+                min={1}
+                max={52}
+                value={plan.weeklyProgressionWeeks}
+                onChange={(e) =>
+                  setPlan((p) => ({
+                    ...p,
+                    weeklyProgressionWeeks: Math.max(1, Math.min(52, Number(e.target.value) || 1)),
+                  }))
+                }
+                className="h-8 w-16 text-center"
+              />
+              <span className="text-muted-foreground">settimane</span>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
       {mode === "edit" && (
         <Card id="student-notes">
           <CardHeader>
@@ -288,7 +422,7 @@ export function PlanBuilder({
             <button
               key={day.clientId}
               type="button"
-              onClick={() => setActiveDay(i)}
+              onClick={() => selectDay(i)}
               className={cn(
                 "rounded-full px-3.5 py-1.5 text-sm font-medium transition",
                 i === activeDay
@@ -304,7 +438,73 @@ export function PlanBuilder({
           </Button>
         </div>
 
-        {plan.days[activeDay] && (
+        {plan.weeklyProgressionEnabled && currentDay && (
+          <div className="mb-3 flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              onClick={() => setActiveWeek("template")}
+              className={cn(
+                "rounded-md border px-2.5 py-1 text-[11px] font-semibold",
+                activeWeek === "template"
+                  ? "border-foreground bg-foreground text-background"
+                  : "border-border bg-card text-muted-foreground hover:text-foreground"
+              )}
+            >
+              Template
+            </button>
+            {Array.from({ length: plan.weeklyProgressionWeeks }, (_, i) => i + 1).map((weekNumber) => {
+              const customized = plan.weekOverrides.some(
+                (w) => w.weekNumber === weekNumber && w.templateDayName === currentDayName
+              );
+              return (
+                <button
+                  key={weekNumber}
+                  type="button"
+                  onClick={() => setActiveWeek(weekNumber)}
+                  className={cn(
+                    "flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-semibold",
+                    activeWeek === weekNumber
+                      ? "border-foreground bg-foreground text-background"
+                      : "border-border bg-card text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  Sett. {weekNumber}
+                  {customized && <span className="h-1.5 w-1.5 rounded-full bg-primary" />}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {activeWeek !== "template" && plan.weeklyProgressionEnabled && (
+          <div
+            className={cn(
+              "mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md px-3 py-2 text-xs",
+              currentOverride ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"
+            )}
+          >
+            <span>
+              {currentOverride
+                ? "Microciclo personalizzato: indipendente dal Template e dalle altre settimane."
+                : `Settimana ${activeWeek} segue ancora il Template.`}
+            </span>
+            {currentOverride ? (
+              <button
+                type="button"
+                className="flex items-center gap-1 font-semibold underline"
+                onClick={() => restoreWeek(activeWeek)}
+              >
+                <RotateCcw size={12} /> Ripristina dal Template
+              </button>
+            ) : (
+              <button type="button" className="font-semibold underline" onClick={() => forkWeek(activeWeek)}>
+                Personalizza questa settimana
+              </button>
+            )}
+          </div>
+        )}
+
+        {activeWeek === "template" && currentDay && (
           <Card>
             <CardContent className="pt-5">
               <div className="mb-3 flex justify-end gap-2">
@@ -315,7 +515,18 @@ export function PlanBuilder({
                   <Trash2 size={13} /> Elimina giornata
                 </Button>
               </div>
-              <DayEditor day={plan.days[activeDay]} onChange={(d) => updateDay(activeDay, d)} />
+              <DayEditor day={currentDay} onChange={(d) => updateDay(activeDay, d)} />
+            </CardContent>
+          </Card>
+        )}
+
+        {typeof activeWeek === "number" && currentOverride && (
+          <Card>
+            <CardContent className="pt-5">
+              <DayEditor
+                day={currentOverride.day}
+                onChange={(d) => updateWeekOverrideDay(activeWeek, currentDayName, d)}
+              />
             </CardContent>
           </Card>
         )}

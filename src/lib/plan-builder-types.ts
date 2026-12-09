@@ -44,6 +44,15 @@ export interface BuilderDay {
   exercises: BuilderExercise[];
 }
 
+// A customized microciclo day: an independent copy of a template day (same
+// `templateDayName`) that overrides it only for `weekNumber`. Weeks with no
+// entry here for a given day just follow the template.
+export interface BuilderWeekDay {
+  weekNumber: number;
+  templateDayName: string;
+  day: BuilderDay;
+}
+
 export interface BuilderPlan {
   name: string;
   description: string;
@@ -54,6 +63,9 @@ export interface BuilderPlan {
   isTemplate: boolean;
   studentId: string | null;
   days: BuilderDay[];
+  weeklyProgressionEnabled: boolean;
+  weeklyProgressionWeeks: number;
+  weekOverrides: BuilderWeekDay[];
 }
 
 let counter = 0;
@@ -92,5 +104,17 @@ export function emptyPlan(): BuilderPlan {
     isTemplate: false,
     studentId: null,
     days: [emptyDay(0)],
+    weeklyProgressionEnabled: false,
+    weeklyProgressionWeeks: 4,
+    weekOverrides: [],
+  };
+}
+
+export function emptyBuilderDayFrom(source: BuilderDay): BuilderDay {
+  return {
+    clientId: clientId("day"),
+    name: source.name,
+    notes: source.notes,
+    exercises: source.exercises.map((ex) => ({ ...ex, clientId: clientId("ex"), id: undefined })),
   };
 }

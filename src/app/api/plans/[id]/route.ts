@@ -2,9 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireUser, requireRole, AuthError } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { planSaveSchema } from "@/lib/validation";
-import { createPlanVersion, computeChangeSummary } from "@/lib/plans";
+import { createPlanVersion, computeChangeSummary, sanitizeWeeks } from "@/lib/plans";
 import { notify, logActivity } from "@/lib/notifications";
 import { assertTrainerOwnsStudent } from "@/lib/relationships";
+import { resolveCurrentWeek, resolveDayForWeek } from "@/lib/weekly-progression";
 
 async function loadPlanForViewer(planId: string, userId: string, role: string) {
   const plan = await prisma.workoutPlan.findUnique({
@@ -13,7 +14,17 @@ async function loadPlanForViewer(planId: string, userId: string, role: string) {
       versions: {
         orderBy: { versionNumber: "desc" },
         take: 1,
-        include: { days: { orderBy: { orderIndex: "asc" }, include: { exercises: { orderBy: { orderIndex: "asc" } } } } },
+        include: {
+          days: {
+            where: { weekId: null },
+            orderBy: { orderIndex: "asc" },
+            include: { exercises: { orderBy: { orderIndex: "asc" } } },
+          },
+          weeks: {
+            orderBy: { weekNumber: "asc" },
+            include: { days: { include: { exercises: { orderBy: { orderIndex: "asc" } } } } },
+          },
+        },
       },
       student: { select: { id: true, profile: true } },
       studentNotes: { orderBy: { createdAt: "desc" } },
@@ -42,7 +53,29 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       orderBy: { versionNumber: "desc" },
     });
 
-    return NextResponse.json({ plan, versionHistory, changelog });
+    // The athlete never picks a microciclo: resolve each day to the one
+    // their completed-workout count actually puts them in, so the numbers
+    // they see before pressing "Inizia" match what training will load.
+    let resolvedPlan = plan;
+    if (user.role === "STUDENT" && plan.weeklyProgressionEnabled && plan.weeklyProgressionWeeks) {
+      const version = plan.versions[0];
+      const totalWeeks = plan.weeklyProgressionWeeks;
+      const resolvedDays = await Promise.all(
+        version.days.map(async (day) => {
+          const currentWeek = await resolveCurrentWeek({
+            planId: plan.id,
+            studentId: user.id,
+            dayName: day.name,
+            totalWeeks,
+          });
+          const resolved = resolveDayForWeek(version.days, version.weeks, day.name, currentWeek) ?? day;
+          return { ...resolved, id: day.id, currentWeek, totalWeeks };
+        })
+      );
+      resolvedPlan = { ...plan, versions: [{ ...version, days: resolvedDays }] };
+    }
+
+    return NextResponse.json({ plan: resolvedPlan, versionHistory, changelog });
   } catch (err) {
     if (err instanceof AuthError) return NextResponse.json({ error: err.message }, { status: err.status });
     throw err;
@@ -95,6 +128,9 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     const isAssigned = hadStudent;
     const currentVersion = plan.versions[0];
 
+    const totalWeeks = data.weeklyProgressionEnabled ? data.weeklyProgressionWeeks ?? 0 : 0;
+    const weeks = data.weeklyProgressionEnabled ? sanitizeWeeks(data.weeks, data.days, totalWeeks) : [];
+
     let newVersionNumber = plan.currentVersionNumber;
     let changeSummary: string | null = null;
 
@@ -107,6 +143,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
         createdById: trainer.id,
         note: data.versionNote ?? changeSummary,
         days: data.days,
+        weeks,
       });
     } else {
       // Not yet assigned: overwrite the draft in place, no version bump.
@@ -120,6 +157,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
         createdById: trainer.id,
         note: "Bozza",
         days: data.days,
+        weeks,
       });
     }
 
@@ -138,6 +176,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
         studentId: data.studentId ?? null,
         isTemplate: nextIsTemplate,
         status: willHaveStudent ? "ACTIVE" : "DRAFT",
+        weeklyProgressionEnabled: data.weeklyProgressionEnabled ?? false,
+        weeklyProgressionWeeks: data.weeklyProgressionEnabled ? data.weeklyProgressionWeeks ?? null : null,
         ...(newlyAssigned ? { assignedAt: new Date() } : {}),
       },
     });

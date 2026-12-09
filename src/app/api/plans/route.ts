@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireRole, AuthError } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { planSaveSchema } from "@/lib/validation";
-import { createPlanVersion } from "@/lib/plans";
+import { createPlanVersion, sanitizeWeeks } from "@/lib/plans";
 import { assertTrainerOwnsStudent } from "@/lib/relationships";
 import { notify } from "@/lib/notifications";
 import { logActivity } from "@/lib/notifications";
@@ -66,15 +66,19 @@ export async function POST(req: NextRequest) {
         status: data.studentId ? "ACTIVE" : "DRAFT",
         assignedAt: data.studentId ? new Date() : null,
         currentVersionNumber: 1,
+        weeklyProgressionEnabled: data.weeklyProgressionEnabled ?? false,
+        weeklyProgressionWeeks: data.weeklyProgressionEnabled ? data.weeklyProgressionWeeks ?? null : null,
       },
     });
 
+    const totalWeeks = data.weeklyProgressionEnabled ? data.weeklyProgressionWeeks ?? 0 : 0;
     const version = await createPlanVersion({
       planId: plan.id,
       versionNumber: 1,
       createdById: trainer.id,
       note: "Versione iniziale",
       days: data.days,
+      weeks: data.weeklyProgressionEnabled ? sanitizeWeeks(data.weeks, data.days, totalWeeks) : [],
     });
 
     if (data.studentId) {

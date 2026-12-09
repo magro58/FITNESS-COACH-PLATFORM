@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireRole, AuthError } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { z } from "zod";
+import { resolveCurrentWeek, resolveDayForWeek } from "@/lib/weekly-progression";
 
 const schema = z.object({ dayId: z.string().min(1) });
 
@@ -32,19 +33,57 @@ export async function POST(req: NextRequest) {
     const parsed = schema.safeParse(body);
     if (!parsed.success) return NextResponse.json({ error: "Giornata richiesta" }, { status: 400 });
 
-    const day = await prisma.planDay.findUnique({
+    // The client always sends the template's day id (that's what
+    // /my-plan/[id] surfaces on the "Inizia" button) — resolve from there
+    // which microciclo this student is actually on for that day.
+    const templateDay = await prisma.planDay.findUnique({
       where: { id: parsed.data.dayId },
-      include: {
-        exercises: { orderBy: { orderIndex: "asc" } },
-        version: { include: { plan: true } },
-      },
+      include: { version: { include: { plan: true } } },
     });
-    if (!day || day.version.plan.studentId !== student.id) {
+    if (!templateDay || templateDay.version.plan.studentId !== student.id) {
       return NextResponse.json({ error: "Giornata non trovata" }, { status: 404 });
+    }
+    const plan = templateDay.version.plan;
+
+    let targetDay: { id: string; versionId: string } & {
+      exercises: { id: string; customName: string; muscleGroup: string | null; sets: number | null; orderIndex: number }[];
+    };
+    let weekNumber: number | null = null;
+
+    if (plan.weeklyProgressionEnabled && plan.weeklyProgressionWeeks) {
+      const totalWeeks = plan.weeklyProgressionWeeks;
+      const version = await prisma.planVersion.findUnique({
+        where: { id: templateDay.versionId },
+        include: {
+          days: { where: { weekId: null }, include: { exercises: { orderBy: { orderIndex: "asc" } } } },
+          weeks: {
+            orderBy: { weekNumber: "asc" },
+            include: { days: { include: { exercises: { orderBy: { orderIndex: "asc" } } } } },
+          },
+        },
+      });
+      if (!version) return NextResponse.json({ error: "Giornata non trovata" }, { status: 404 });
+
+      weekNumber = await resolveCurrentWeek({
+        planId: plan.id,
+        studentId: student.id,
+        dayName: templateDay.name,
+        totalWeeks,
+      });
+      const resolved = resolveDayForWeek(version.days, version.weeks, templateDay.name, weekNumber);
+      if (!resolved) return NextResponse.json({ error: "Giornata non trovata" }, { status: 404 });
+      targetDay = resolved;
+    } else {
+      const withExercises = await prisma.planDay.findUnique({
+        where: { id: templateDay.id },
+        include: { exercises: { orderBy: { orderIndex: "asc" } } },
+      });
+      if (!withExercises) return NextResponse.json({ error: "Giornata non trovata" }, { status: 404 });
+      targetDay = withExercises;
     }
 
     const existing = await prisma.workoutSession.findFirst({
-      where: { studentId: student.id, dayId: day.id, status: "IN_PROGRESS" },
+      where: { studentId: student.id, dayId: targetDay.id, status: "IN_PROGRESS" },
     });
     if (existing) {
       return NextResponse.json({ session: existing, resumed: true });
@@ -53,12 +92,13 @@ export async function POST(req: NextRequest) {
     const session = await prisma.workoutSession.create({
       data: {
         studentId: student.id,
-        planId: day.version.plan.id,
-        planVersionId: day.versionId,
-        dayId: day.id,
+        planId: plan.id,
+        planVersionId: targetDay.versionId,
+        dayId: targetDay.id,
+        weekNumber,
         status: "IN_PROGRESS",
         exerciseLogs: {
-          create: day.exercises.map((ex, idx) => ({
+          create: targetDay.exercises.map((ex, idx) => ({
             planExerciseId: ex.id,
             exerciseName: ex.customName,
             muscleGroup: ex.muscleGroup,

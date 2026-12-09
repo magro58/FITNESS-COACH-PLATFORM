@@ -6,10 +6,21 @@ import { format } from "date-fns";
 import { PlanBuilder } from "@/components/plan-builder/PlanBuilder";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { clientId, type BuilderPlan } from "@/lib/plan-builder-types";
+import { clientId, type BuilderPlan, type BuilderWeekDay } from "@/lib/plan-builder-types";
 import type { PlanDay, PlanExercise } from "@prisma/client";
 
 type ApiDay = PlanDay & { exercises: PlanExercise[] };
+type ApiWeek = { weekNumber: number; days: ApiDay[] };
+
+function toBuilderDay(d: ApiDay): BuilderPlan["days"][number] {
+  return {
+    clientId: clientId("day"),
+    id: d.id,
+    name: d.name,
+    notes: d.notes ?? "",
+    exercises: d.exercises.map((e) => ({ ...e, clientId: clientId("ex") })),
+  };
+}
 
 export default function EditPlanPage() {
   const params = useParams<{ id: string }>();
@@ -37,13 +48,18 @@ export default function EditPlanPage() {
           notes: p.notes ?? "",
           isTemplate: p.isTemplate,
           studentId: p.studentId,
-          days: (version?.days ?? []).map((d: ApiDay) => ({
-            clientId: clientId("day"),
-            id: d.id,
-            name: d.name,
-            notes: d.notes ?? "",
-            exercises: d.exercises.map((e) => ({ ...e, clientId: clientId("ex") })),
-          })),
+          days: (version?.days ?? []).map(toBuilderDay),
+          weeklyProgressionEnabled: p.weeklyProgressionEnabled ?? false,
+          weeklyProgressionWeeks: p.weeklyProgressionWeeks ?? 4,
+          weekOverrides: (version?.weeks ?? []).flatMap((w: ApiWeek) =>
+            w.days.map(
+              (d): BuilderWeekDay => ({
+                weekNumber: w.weekNumber,
+                templateDayName: d.name,
+                day: toBuilderDay(d),
+              })
+            )
+          ),
         });
         setMeta({ versionNumber: p.currentVersionNumber, isAssigned: !!p.studentId });
         setStudentNotes(p.studentNotes ?? []);
