@@ -2,6 +2,15 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import {
+  DndContext,
+  closestCenter,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import { SortableContext, horizontalListSortingStrategy, arrayMove } from "@dnd-kit/sortable";
 import { Plus, Save, Copy, Trash2, History, MessageSquareText, Layers, RotateCcw } from "lucide-react";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
@@ -11,6 +20,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { useToast } from "@/components/ui/Toast";
 import { DayEditor } from "./DayEditor";
+import { SortableDayTab } from "./SortableDayTab";
 import { cn } from "@/lib/cn";
 import {
   emptyDay,
@@ -54,6 +64,7 @@ export function PlanBuilder({
   const [activeWeek, setActiveWeek] = useState<"template" | number>("template");
   const [students, setStudents] = useState<StudentOption[]>([]);
   const [saving, setSaving] = useState(false);
+  const daySensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
 
   const currentDay = plan.days[activeDay];
   const currentDayName = currentDay?.name ?? "";
@@ -65,6 +76,19 @@ export function PlanBuilder({
   function selectDay(index: number) {
     setActiveDay(index);
     setActiveWeek("template");
+  }
+
+  function handleDayDragEnd(event: DragEndEvent) {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    const oldIndex = plan.days.findIndex((d) => d.clientId === active.id);
+    const newIndex = plan.days.findIndex((d) => d.clientId === over.id);
+    if (oldIndex === -1 || newIndex === -1) return;
+    const movedDays = arrayMove(plan.days, oldIndex, newIndex);
+    const activeDayClientId = plan.days[activeDay]?.clientId;
+    setPlan((p) => ({ ...p, days: movedDays }));
+    const newActiveIndex = movedDays.findIndex((d) => d.clientId === activeDayClientId);
+    if (newActiveIndex !== -1) setActiveDay(newActiveIndex);
   }
 
   function toggleProgression(checked: boolean) {
@@ -417,26 +441,27 @@ export function PlanBuilder({
       )}
 
       <div>
-        <div className="mb-3 flex flex-wrap items-center gap-2">
-          {plan.days.map((day, i) => (
-            <button
-              key={day.clientId}
-              type="button"
-              onClick={() => selectDay(i)}
-              className={cn(
-                "rounded-full px-3.5 py-1.5 text-sm font-medium transition",
-                i === activeDay
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-muted text-muted-foreground hover:text-foreground"
-              )}
-            >
-              {day.name}
-            </button>
-          ))}
-          <Button type="button" variant="ghost" size="sm" onClick={addDay}>
-            <Plus size={14} /> Giornata
-          </Button>
-        </div>
+        <DndContext id="plan-days" sensors={daySensors} collisionDetection={closestCenter} onDragEnd={handleDayDragEnd}>
+          <SortableContext
+            items={plan.days.map((d) => d.clientId)}
+            strategy={horizontalListSortingStrategy}
+          >
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              {plan.days.map((day, i) => (
+                <SortableDayTab
+                  key={day.clientId}
+                  id={day.clientId}
+                  name={day.name}
+                  active={i === activeDay}
+                  onSelect={() => selectDay(i)}
+                />
+              ))}
+              <Button type="button" variant="ghost" size="sm" onClick={addDay}>
+                <Plus size={14} /> Giornata
+              </Button>
+            </div>
+          </SortableContext>
+        </DndContext>
 
         {plan.weeklyProgressionEnabled && currentDay && (
           <div className="mb-3 flex flex-wrap gap-1.5">

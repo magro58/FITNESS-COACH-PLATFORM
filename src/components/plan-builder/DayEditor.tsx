@@ -69,7 +69,7 @@ export function DayEditor({
         </div>
       </div>
 
-      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+      <DndContext id="day-exercises" sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
         <SortableContext
           items={day.exercises.map((e) => e.clientId)}
           strategy={verticalListSortingStrategy}
